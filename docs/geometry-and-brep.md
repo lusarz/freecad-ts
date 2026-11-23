@@ -96,6 +96,46 @@ high-level structure and the primitive-surface subset precisely enough to act on
 complete B-spline/offset-surface/triangulation grammar should be pulled from the primary source
 (linked below) at implementation time rather than re-derived from this summary.
 
+## Confirmed: `Placement` is applied as one shared `Location`, not baked into geometry
+
+This was a hypothesis when first drafting this doc; it's now **confirmed** against real files, and
+is what `src/brep/box.ts` relies on.
+
+Comparing two real `Part::Box` objects of the *same* dimensions but *different* `Placement`s
+(`docs/samples/EngineBlock.FCStd`'s `Box` at position `(0,-40,0)` vs. a same-sized box at a
+different offset) shows their `Curve2ds`/`Curves`/`Surfaces`/vertex-coordinate data is **byte-for-byte
+identical** — all in local, unplaced coordinates spanning `[0,Length] x [0,Width] x [0,Height]`.
+The only thing that differs is the `Locations` block: exactly one entry, a row-major 3x4 affine
+matrix `[R | T]` where `T` is the Placement's position and `R` is its rotation — and the final
+root-shape pointer line (`+<rootIndex> 1`) always references location index `1`, applying that
+transform to the whole shape on read.
+
+The rotation matrix itself was verified against a real **rotated** object (`Cylinder002` in the
+same sample file, a 90° rotation about +Y): its `Locations` matrix matches the standard
+quaternion→rotation-matrix formula exactly (same convention as three.js/glTF — see
+`src/math/quaternion.ts`), under FreeCAD's `Q0,Q1,Q2,Q3 = x,y,z,w` field ordering (scalar last).
+
+Practically: a BRep writer for any primitive never needs to transform its own geometry by the
+object's `Placement` — generate the shape in its own canonical local frame, always emit exactly
+one `Locations` entry built from the `Placement`, and always close with `+<rootIndex> 1`.
+
+## `box-template.ts`: why a hand-rolled box writer is still trustworthy
+
+`src/brep/box.ts` (and its `box-template.ts` data file) hand-writes a `Part::Box`'s BRep text
+directly, rather than going through an OCCT binding. This doesn't contradict the "use a real OCCT
+kernel" recommendation below — it's viable here specifically because the *template* isn't
+hand-derived from the format spec (error-prone — see the orientation-sign complexity in the BRep
+grammar above), it's a **literal, real** `Box.Shape.brp` that FreeCAD 26.3 itself wrote (for a
+140×80×110 box in `docs/samples/EngineBlock.FCStd`), with every occurrence of the literal numbers
+`140`/`80`/`110` mechanically replaced by a placeholder for Length/Width/Height — verified correct
+by substituting the real numbers back in and byte-diffing against the original file before
+trusting the template. The generator is then exercised against a *second*, independent real file
+in `tests/brep/box.test.ts` (a differently-placed, identically-sized box from the same sample) and
+matches it byte-for-byte. This "templating a real file" approach only works because a box's
+topology is fixed and small (34 TShape records) — it is not a strategy that scales to other
+primitives' topology without doing the same real-file legwork again, let alone to booleans/NURBS,
+which is the actual argument for delegating to OCCT below.
+
 ## The real strategic choice: write a BRep serializer, or use a real OCCT kernel?
 
 Two paths:

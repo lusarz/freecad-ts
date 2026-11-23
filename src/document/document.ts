@@ -1,0 +1,112 @@
+import { randomUUID } from 'node:crypto';
+import { buildBoxBrep } from '../brep/box.js';
+import { buildFCStdArchive } from '../container/zip.js';
+import { IDENTITY_PLACEMENT, type Placement } from '../math/placement.js';
+import type { PropertyField } from '../xml/property.js';
+import type { FreeCADObject } from './types.js';
+import { renderDocumentXml, type DocumentMetadata } from './xml-writer.js';
+
+export interface FreeCADDocumentOptions {
+  readonly label?: string;
+  readonly createdBy?: string;
+}
+
+export interface AddBoxOptions {
+  /** Document-internal object name. Auto-generated (`Box`, `Box001`, ...) when omitted, matching
+   * FreeCAD's own naming convention for duplicate object types. */
+  readonly name?: string;
+  /** Display label shown in FreeCAD's tree view. Defaults to the internal name. */
+  readonly label?: string;
+  readonly length: number;
+  readonly width: number;
+  readonly height: number;
+  readonly placement?: Placement;
+}
+
+/**
+ * An in-memory FreeCAD document being built up for export to a `.FCStd` file.
+ *
+ * Current scope (see docs/implementation-strategy.md, Phase 1): a single object type
+ * (`Part::Box`), no `GuiDocument.xml` (FreeCAD builds default view providers for every object
+ * when it's absent — see docs/fcstd-container-format.md), and no dependency graph beyond
+ * document order (fine as long as objects are added in a valid order, which is trivially true
+ * while `Part::Box` is the only supported type, since it has no cross-object references).
+ */
+export class FreeCADDocument {
+  private readonly objects: FreeCADObject[] = [];
+  private readonly usedNames = new Set<string>();
+  private readonly metadata: DocumentMetadata;
+
+  constructor(options: FreeCADDocumentOptions = {}) {
+    this.metadata = {
+      label: options.label ?? 'Unnamed',
+      uid: randomUUID(),
+      createdBy: options.createdBy ?? '',
+      creationDate: new Date().toISOString(),
+    };
+  }
+
+  /** Adds a `Part::Box` and returns its (possibly auto-generated) internal object name. */
+  addBox(options: AddBoxOptions): string {
+    const name = this.allocateName(options.name, 'Box');
+    const placement = options.placement ?? IDENTITY_PLACEMENT;
+    const shapeFilename = `${name}.Shape.brp`;
+    const brep = buildBoxBrep(options.length, options.width, options.height, placement);
+
+    const properties: PropertyField[] = [
+      { name: 'Label', value: { kind: 'App::PropertyString', value: options.label ?? name } },
+      { name: 'Length', value: { kind: 'App::PropertyLength', value: options.length } },
+      { name: 'Width', value: { kind: 'App::PropertyLength', value: options.width } },
+      { name: 'Height', value: { kind: 'App::PropertyLength', value: options.height } },
+      { name: 'Placement', value: { kind: 'App::PropertyPlacement', value: placement } },
+      { name: 'Shape', value: { kind: 'Part::PropertyPartShape', file: shapeFilename } },
+      { name: 'Visibility', value: { kind: 'App::PropertyBool', value: true } },
+    ];
+
+    this.objects.push({
+      type: 'Part::Box',
+      name,
+      properties,
+      shapeFiles: [{ filename: shapeFilename, content: brep }],
+    });
+    return name;
+  }
+
+  /** Renders every file this document needs: `Document.xml` plus one `.brp` per shape property. */
+  toFiles(): Map<string, string> {
+    const files = new Map<string, string>();
+    files.set('Document.xml', renderDocumentXml(this.metadata, this.objects));
+    for (const obj of this.objects) {
+      for (const shapeFile of obj.shapeFiles) {
+        files.set(shapeFile.filename, shapeFile.content);
+      }
+    }
+    return files;
+  }
+
+  /** Assembles the complete `.FCStd` archive (a zip) as bytes, ready to write to disk. */
+  toArchive(): Uint8Array {
+    return buildFCStdArchive(this.toFiles());
+  }
+
+  private allocateName(requested: string | undefined, prefix: string): string {
+    if (requested !== undefined) {
+      if (this.usedNames.has(requested)) {
+        throw new Error(`Object name "${requested}" is already used in this document`);
+      }
+      this.usedNames.add(requested);
+      return requested;
+    }
+    if (!this.usedNames.has(prefix)) {
+      this.usedNames.add(prefix);
+      return prefix;
+    }
+    for (let n = 1; ; n++) {
+      const candidate = `${prefix}${String(n).padStart(3, '0')}`;
+      if (!this.usedNames.has(candidate)) {
+        this.usedNames.add(candidate);
+        return candidate;
+      }
+    }
+  }
+}

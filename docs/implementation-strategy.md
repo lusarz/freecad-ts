@@ -3,6 +3,20 @@
 Synthesis of the other research docs into an actual plan. Read `README.md`'s "single most
 important finding" first if you haven't.
 
+## Implementation status
+
+- **Done**: `Part::Box` end to end — `src/document/document.ts`'s `FreeCADDocument.addBox()`,
+  `src/brep/box.ts`'s BRep writer, `src/document/xml-writer.ts`'s `Document.xml` writer, zip
+  assembly (`src/container/zip.ts`). The BRep writer is tested against two independent real
+  FreeCAD-written boxes from `docs/samples/EngineBlock.FCStd` (same object at a translation, a
+  different rotated object) and matches byte-for-byte — see `tests/brep/box.test.ts` and the
+  "Confirmed" section of `geometry-and-brep.md`.
+- **Not done**: everything else — no other object types, no `GuiDocument.xml`, no dependency
+  graph (`Dependencies="0"` always, relying on callers adding objects in a valid order — trivially
+  true today since `Part::Box` has no cross-object references), no round-trip-tested *open in a
+  real FreeCAD* (see "Open risks" below — this is the one thing Phase 0 called for that still
+  hasn't happened).
+
 ## The shape of the problem
 
 Writing a `.FCStd` that FreeCAD opens cleanly is really **two separable problems**:
@@ -56,28 +70,23 @@ binding. Adding a new supported object type is "add a property schema + a builde
 
 ## Phasing
 
-**Phase 0 — prove the container format, by hand, for one object.** Before writing any code:
-hand-author a minimal `Document.xml` for a single `Part::Box` (using the real
-`Box.Shape.brp` from `docs/samples/Test/Box.Shape.brp` as the geometry, copy-pasted) with no
-`GuiDocument.xml`, zip it up, and confirm FreeCAD actually opens it. This validates/invalidates
-several assumptions made in this research (no local FreeCAD means these are informed guesses, not
-confirmed facts) — especially:
+**Phase 0 — prove the container format, by hand, for one object.** ⚠️ **Still not done** — the
+code now exists (`FreeCADDocument.addBox().toArchive()` produces a complete `.FCStd`), but nobody
+has actually opened its output in a real FreeCAD yet (no local install was available — see "Open
+risks"). Call `new FreeCADDocument().addBox({length,width,height})` and then `saveFCStd(doc,
+"test.FCStd")`, open the result in FreeCAD, and confirm it loads before trusting this further —
+especially:
   - Does a file with only `Document.xml` (no `GuiDocument.xml`) really open fine in the GUI?
-  - Is an empty `<ElementMap/>` and omitted `StringHasher2`/`*.Map.txt` really tolerated?
-  - Does `Dependencies="0"` (no `<ObjectDeps>` block) work as long as object order is already
-    topological?
-  - Does the zip need the `FreeCAD Document` comment / any particular zip metadata, or is a
-    bog-standard zip (e.g. from `fflate`) good enough?
+  - Is an empty `<ElementMap/>`/`ElementMap=""`, and the omitted `StringHasher2`/`*.Map.txt`,
+    really tolerated?
+  - Does `Dependencies="0"` (no `<ObjectDeps>` block) work as implemented?
+  - Does the zip need the `FreeCAD Document` archive comment (not reproduced — see
+    `fcstd-container-format.md`) or any other zip metadata `fflate`'s `zipSync` doesn't produce?
 
-  This is cheap (one hand-built fixture, one manual open) and de-risks everything downstream.
-  **Do this before investing in the OCCT-WASM integration.**
-
-**Phase 1 — container + hand-authored/pre-generated BRep.** Build the `Document.xml` writer, the
-property serializer, and zip assembly. For geometry, don't integrate OCCT-WASM yet — support only
-analytic primitives (`Part::Box`, `Part::Cylinder`, `Part::Sphere`, `Part::Cone`) by writing their
-BRep text directly (these have fully analytic, documented encodings — see
-`geometry-and-brep.md`'s primitive-surface list). This gets a usable, real library out fast and
-validates the container format against more object types.
+**Phase 1 — container + hand-authored/pre-generated BRep.** ✅ **Done for `Part::Box`.** Still
+missing: `Part::Cylinder`/`Part::Sphere`/`Part::Cone` (same approach would work — see
+`geometry-and-brep.md`'s primitive-surface list — but each needs its own real-sample-file
+grounding the way `box-template.ts` did for the box, not a from-the-spec derivation).
 
 **Phase 2 — OCCT-WASM geometry kernel.** Swap/extend the geometry layer to delegate to
 `opencascade.js`/`occt-wasm`, unlocking booleans, fillets/chamfers, extrusions, sketches, and
@@ -85,7 +94,9 @@ STEP/IGES import — i.e. the actual value proposition of a CAD file format libr
 write boxes."
 
 **Phase 3 — `GuiDocument.xml` support.** Colors, visibility, camera. Purely cosmetic/UX, correctly
-deferred to last since Phase 0 established the file opens fine without it.
+deferred to last — per `fcstd-container-format.md`, FreeCAD builds default view providers for any
+object when it's absent, so it's not needed for a file to open (that specific claim is itself one
+of the things Phase 0 has not yet confirmed — see above).
 
 ## Open risks / unresolved questions (flagged, not guessed around)
 

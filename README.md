@@ -4,9 +4,20 @@ A TypeScript library for writing `.FCStd` files that [FreeCAD](https://www.freec
 natively — not just a neutral-format exporter (STEP/IGES), but a writer of FreeCAD's own
 zip+XML project format.
 
-**Status**: pre-implementation. The file format has been researched (see [`docs/`](./docs)) and
-the project scaffold is in place; no document-writing functionality exists yet. See
-[`docs/implementation-strategy.md`](./docs/implementation-strategy.md) for the plan.
+**Status**: early. `Part::Box` works end to end — its BRep geometry is verified byte-for-byte
+against real FreeCAD output (see `tests/brep/box.test.ts`) — but no other object type exists yet,
+there's no `GuiDocument.xml`/view-state support, and nobody has yet opened a file this library
+wrote in an actual FreeCAD (no local install was available during development — see
+[`docs/implementation-strategy.md`](./docs/implementation-strategy.md)'s "Open risks" and "Phase
+0"). Treat that as the next thing to do before relying on this for anything real.
+
+```ts
+import { FreeCADDocument, saveFCStd } from 'freecad-ts';
+
+const doc = new FreeCADDocument({ label: 'My Part' });
+doc.addBox({ length: 10, width: 20, height: 30 });
+await saveFCStd(doc, 'my-part.FCStd');
+```
 
 ## Development
 

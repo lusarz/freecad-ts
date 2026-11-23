@@ -1,0 +1,2261 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!--
+ FreeCAD Document, see http://www.freecadweb.org for more information...
+-->
+<Document SchemaVersion="4" ProgramVersion="2022.709R26244 +5001 (Git)" FileVersion="1" Uid="c90feb22-9cf1-4fbb-bbe1-d503eb7e1d60" StringHasher="1">
+  <StringHasher saveall="0" threshold="0" count="0" new="1"/>
+  <StringHasher2  count="35">
+<![CDATA[
+-1.0 0:;SKT
+-1.c.1 g1v1
+-1.c.0 g4v2
+-1.c.0 g1v2
+-1.c.0 g2v1
+-1.c.0 g2v2
+-1.c.0 g3v1
+-1.c.0 g3v2
+-1.c.0 g4v1
+-1.c.0 g1
+-1.c.0 g2
+-1.c.0 g3
+-1.c.0 g4
+-1.0 0:;:H1be,E
+-1.2c.1.5
+-1.0 0:;:H1be,V
+-1.2c.1.f
+-1.2c.0.2
+-1.2c.0.2
+-1.2c.0.2
+-1.2c.-2.3
+-1.2c.0.1
+-1.2c.0.1
+-1.0 0:;FAC;:H1be:4,F
+-1.2c.1.a
+-1.0 0:;:G;XTR;:H1be:7,F
+-1.2c.1.c
+-1.2c.0.6
+-1.2c.0.1
+-1.2c.0.1
+-1.0 0:;:G;XTR;:H1be:7,E
+-1.2c.1.f
+-1.2c.0.1
+-1.2c.0.1
+-1.2c.0.1
+]]>
+  </StringHasher2>
+  <Properties Count="19" TransientCount="3">
+    <_Property name="FileName" type="App::PropertyString" status="50331649"/>
+    <_Property name="Tip" type="App::PropertyLink" status="33554433"/>
+    <_Property name="TransientDir" type="App::PropertyString" status="50331649"/>
+    <Property name="Comment" type="App::PropertyString">
+      <String value=""/>
+    </Property>
+    <Property name="Company" type="App::PropertyString">
+      <String value=""/>
+    </Property>
+    <Property name="CreatedBy" type="App::PropertyString" status="1">
+      <String value="Alan North"/>
+    </Property>
+    <Property name="CreationDate" type="App::PropertyString" status="16777217">
+      <String value="2022-08-01T00:51:13Z"/>
+    </Property>
+    <Property name="ForceXML" type="App::PropertyInteger" status="1">
+      <Integer value="3"/>
+    </Property>
+    <Property name="Id" type="App::PropertyString">
+      <String value=""/>
+    </Property>
+    <Property name="Label" type="App::PropertyString" status="1">
+      <String value="Test"/>
+    </Property>
+    <Property name="LastModifiedBy" type="App::PropertyString" status="1">
+      <String value="Alan North"/>
+    </Property>
+    <Property name="LastModifiedDate" type="App::PropertyString" status="16777217">
+      <String value="2023-01-26T06:18:27Z"/>
+    </Property>
+    <Property name="License" type="App::PropertyString" status="1">
+      <String value="All rights reserved"/>
+    </Property>
+    <Property name="LicenseURL" type="App::PropertyString" status="1">
+      <String value="http://en.wikipedia.org/wiki/All_rights_reserved"/>
+    </Property>
+    <Property name="Material" type="App::PropertyMap" status="1">
+      <Map count="0">
+      </Map>
+    </Property>
+    <Property name="Meta" type="App::PropertyMap" status="1">
+      <Map count="0">
+      </Map>
+    </Property>
+    <Property name="PreferBinary" type="App::PropertyBool" status="1">
+      <Bool value="false"/>
+    </Property>
+    <Property name="ShowHidden" type="App::PropertyBool" status="1">
+      <Bool value="false"/>
+    </Property>
+    <Property name="SplitXML" type="App::PropertyBool" status="1">
+      <Bool value="true"/>
+    </Property>
+    <Property name="TipName" type="App::PropertyString" status="83886080">
+      <String value=""/>
+    </Property>
+    <Property name="Uid" type="App::PropertyUUID" status="16777217">
+      <Uuid value="c90feb22-9cf1-4fbb-bbe1-d503eb7e1d60"/>
+    </Property>
+    <Property name="UseHasher" type="App::PropertyBool" status="67108865">
+      <Bool value="true"/>
+    </Property>
+  </Properties>
+  <Objects Count="31" Dependencies="1">
+    <ObjectDeps Name="Box" Count="0"/>
+    <ObjectDeps Name="Spreadsheet" Count="0"/>
+    <ObjectDeps Name="Body" Count="4">
+      <Dep Name="Origin"/>
+      <Dep Name="Sketch"/>
+      <Dep Name="Pad"/>
+      <Dep Name="LCS_1"/>
+    </ObjectDeps>
+    <ObjectDeps Name="Origin" Count="6">
+      <Dep Name="XZ_Plane"/>
+      <Dep Name="YZ_Plane"/>
+      <Dep Name="Y_Axis"/>
+      <Dep Name="Z_Axis"/>
+      <Dep Name="XY_Plane"/>
+      <Dep Name="X_Axis"/>
+    </ObjectDeps>
+    <ObjectDeps Name="X_Axis" Count="0"/>
+    <ObjectDeps Name="Y_Axis" Count="0"/>
+    <ObjectDeps Name="Z_Axis" Count="0"/>
+    <ObjectDeps Name="XY_Plane" Count="0"/>
+    <ObjectDeps Name="XZ_Plane" Count="0"/>
+    <ObjectDeps Name="YZ_Plane" Count="0"/>
+    <ObjectDeps Name="Sketch" Count="1">
+      <Dep Name="XY_Plane"/>
+    </ObjectDeps>
+    <ObjectDeps Name="Pad" Count="2">
+      <Dep Name="Sketch"/>
+      <Dep Name="Body"/>
+    </ObjectDeps>
+    <ObjectDeps Name="Parts" Count="1">
+      <Dep Name="Body"/>
+    </ObjectDeps>
+    <ObjectDeps Name="Model" Count="7">
+      <Dep Name="Origin001"/>
+      <Dep Name="LCS_Origin"/>
+      <Dep Name="Constraints"/>
+      <Dep Name="Variables"/>
+      <Dep Name="Configurations"/>
+      <Dep Name="Body001"/>
+      <Dep Name="Body002"/>
+    </ObjectDeps>
+    <ObjectDeps Name="Origin001" Count="6">
+      <Dep Name="X_Axis001"/>
+      <Dep Name="Y_Axis001"/>
+      <Dep Name="Z_Axis001"/>
+      <Dep Name="XY_Plane001"/>
+      <Dep Name="XZ_Plane001"/>
+      <Dep Name="YZ_Plane001"/>
+    </ObjectDeps>
+    <ObjectDeps Name="LCS_Origin" Count="1">
+      <Dep Name="X_Axis001"/>
+    </ObjectDeps>
+    <ObjectDeps Name="X_Axis001" Count="0"/>
+    <ObjectDeps Name="Y_Axis001" Count="0"/>
+    <ObjectDeps Name="Z_Axis001" Count="0"/>
+    <ObjectDeps Name="XY_Plane001" Count="0"/>
+    <ObjectDeps Name="XZ_Plane001" Count="0"/>
+    <ObjectDeps Name="YZ_Plane001" Count="0"/>
+    <ObjectDeps Name="Constraints" Count="0"/>
+    <ObjectDeps Name="Variables" Count="0"/>
+    <ObjectDeps Name="Configurations" Count="0"/>
+    <ObjectDeps Name="Body001" Count="3">
+      <Dep Name="Body"/>
+      <Dep Name="LCS_Origin"/>
+      <Dep Name="LCS_1"/>
+    </ObjectDeps>
+    <ObjectDeps Name="LCS_1" Count="1">
+      <Dep Name="XY_Plane"/>
+    </ObjectDeps>
+    <ObjectDeps Name="Body002" Count="3">
+      <Dep Name="Body"/>
+      <Dep Name="LCS_Origin"/>
+      <Dep Name="LCS_1"/>
+    </ObjectDeps>
+    <ObjectDeps Name="Box001" Count="0"/>
+    <ObjectDeps Name="Cylinder" Count="0"/>
+    <ObjectDeps Name="Sketch001" Count="1">
+      <Dep Name="XY_Plane"/>
+    </ObjectDeps>
+    <Object type="Part::Box" name="Box" id="436" revision="2" />
+    <Object type="Spreadsheet::Sheet" name="Spreadsheet" id="437" revision="0" />
+    <Object type="PartDesign::Body" name="Body" id="438" revision="21" />
+    <Object type="App::Origin" name="Origin" id="439" revision="0" />
+    <Object type="App::Line" name="X_Axis" id="440" revision="1" />
+    <Object type="App::Line" name="Y_Axis" id="441" revision="2" />
+    <Object type="App::Line" name="Z_Axis" id="442" revision="2" />
+    <Object type="App::Plane" name="XY_Plane" id="443" revision="1" />
+    <Object type="App::Plane" name="XZ_Plane" id="444" revision="2" />
+    <Object type="App::Plane" name="YZ_Plane" id="445" revision="2" />
+    <Object type="Sketcher::SketchObject" name="Sketch" id="446" revision="19" />
+    <Object type="PartDesign::Pad" name="Pad" id="447" revision="15" />
+    <Object type="App::DocumentObjectGroup" name="Parts" id="448" revision="12" />
+    <Object type="App::Part" name="Model" id="449" revision="32" />
+    <Object type="App::Origin" name="Origin001" id="450" revision="0" />
+    <Object type="PartDesign::CoordinateSystem" name="LCS_Origin" id="451" revision="3" />
+    <Object type="App::Line" name="X_Axis001" id="452" revision="1" />
+    <Object type="App::Line" name="Y_Axis001" id="453" revision="2" />
+    <Object type="App::Line" name="Z_Axis001" id="454" revision="2" />
+    <Object type="App::Plane" name="XY_Plane001" id="455" revision="1" />
+    <Object type="App::Plane" name="XZ_Plane001" id="456" revision="2" />
+    <Object type="App::Plane" name="YZ_Plane001" id="457" revision="2" />
+    <Object type="App::DocumentObjectGroup" name="Constraints" id="458" revision="1" />
+    <Object type="App::FeaturePython" name="Variables" id="459" revision="1" />
+    <Object type="App::DocumentObjectGroup" name="Configurations" id="460" revision="1" />
+    <Object type="App::Link" name="Body001" id="461" revision="28" />
+    <Object type="PartDesign::CoordinateSystem" name="LCS_1" id="462" revision="3" />
+    <Object type="App::Link" name="Body002" id="463" revision="147" />
+    <Object type="Part::Box" name="Box001" id="464" revision="8" />
+    <Object type="Part::Cylinder" name="Cylinder" id="465" revision="6" />
+    <Object type="Sketcher::SketchObject" name="Sketch001" id="466" revision="9" />
+  </Objects>
+  <ObjectData Count="31">
+    <Object name="Box" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="Part::AttachExtension" name="AttachExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="18" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="AttacherType" type="App::PropertyString" status="8">
+          <String value="Attacher::AttachEngine3D"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement" status="8">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AttachmentSupport" type="App::PropertyLinkSubList">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Height" type="App::PropertyLength">
+          <Float value="10.0000000000000000"/>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Cube"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Length" type="App::PropertyLength">
+          <Float value="10.0000000000000000"/>
+        </Property>
+        <Property name="MapMode" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="MapPathParameter" type="App::PropertyFloat" status="8">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="MapReversed" type="App::PropertyBool" status="8">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388608">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="Box.Shape.brp"/>
+          <ElementMap/>
+        </Property>
+        <Property name="Support" type="App::PropertyLinkSubList" status="67108864">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="1"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="Width" type="App::PropertyLength">
+          <Float value="10.0000000000000000"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Spreadsheet">
+      <Properties Count="12" TransientCount="0">
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Spreadsheet"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="PythonMode" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="ShowCells" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="2"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="cells" type="Spreadsheet::PropertySheet" status="67108864">
+          <Cells Count="8">
+            <Cell address="A1" content="some_alias"/>
+            <Cell alias="some_alias" address="B1" content="500"/>
+            <Cell address="A2" content="some_other_alias"/>
+            <Cell alias="some_other_alias" address="B2" content="500"/>
+            <Cell address="A3" content="aliases_used_in_spreadsheet"/>
+            <Cell alias="aliases_used_in_spreadsheet" address="B3" content="=some_alias + some_other_alias"/>
+            <Cell address="B4" content="=some_alias + 10"/>
+            <Cell address="B5" content="=some_other_alias + 1000"/>
+          </Cells>
+        </Property>
+        <Property name="columnWidths" type="Spreadsheet::PropertyColumnWidths" status="218103808">
+          <ColumnInfo Count="0">
+          </ColumnInfo>
+        </Property>
+        <Property name="hiddenColumns" type="App::PropertyIntegerSet" status="201326592">
+          <IntegerSet count="0">
+          </IntegerSet>
+        </Property>
+        <Property name="hiddenRows" type="App::PropertyIntegerSet" status="201326592">
+          <IntegerSet count="0">
+          </IntegerSet>
+        </Property>
+        <Property name="rowHeights" type="Spreadsheet::PropertyRowHeights" status="218103808">
+          <RowInfo Count="0">
+          </RowInfo>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Body" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="App::OriginGroupExtension" name="OriginGroupExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="18" TransientCount="2">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <_Property name="_GroupTouched" type="App::PropertyBool" status="100663424"/>
+        <Property name="AutoGroupSolids" type="App::PropertyBool" status="134217728">
+          <Bool value="false"/>
+        </Property>
+        <Property name="BaseFeature" type="App::PropertyLink">
+          <Link value=""/>
+        </Property>
+        <Property name="ClaimAllChildren" type="App::PropertyBool" status="8">
+          <Bool value="false"/>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ExportMode" type="App::PropertyEnumeration" status="8">
+          <Integer value="0"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="1">
+            <Expression path="Label2" expression="&lt;&lt;Export(%s)&gt;&gt; % .Shape.BoundBox.XLength"/>
+          </ExpressionEngine>
+        </Property>
+        <Property name="Group" type="App::PropertyLinkList">
+          <LinkList count="3">
+            <Link value="Sketch"/>
+            <Link value="Pad"/>
+            <Link value="LCS_1"/>
+          </LinkList>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Body"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value="Export(10.0)"/>
+        </Property>
+        <Property name="Origin" type="App::PropertyLink" status="67108864">
+          <Link value="Origin"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388608">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="20.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part HasherIndex="0" ElementMap="1.15.70200.4" file="Body.Shape.brp"/>
+          <ElementMap new="1" count="1"><Element key="Dummy" value="Dummy"/></ElementMap>
+          <ElementMap2 count="26">
+<![CDATA[
+1 PostfixCount 11
+Edge
+Face
+Vertex
+;:G;XTR;:H1be:7,E
+;:G;XTR;:H1be:7,F
+;:G0;XTR;:H1be:8,F
+;:U;XTR;:H1be:7,E
+;:U;XTR;:H1be:7,V
+;:H1be,V
+;:H1be,E
+;FAC;:H1be:4,F
+
+MapCount 2
+
+ElementMap 1 2 3
+
+Edge
+
+ChildCount 0
+
+NameCount 13
+0
+$#11.4 0
+$#12.4 0
+$#a.a 0
+$#1b.7 0
+$#13.4 0
+$#b.a 0
+$#1c.7 0
+$#14.4 0
+$#c.a 0
+$#1d.7 0
+$#d.a 0
+$#1e.7 0
+
+Face
+
+ChildCount 0
+
+NameCount 7
+0
+$#f.5 0
+$#15.5 0
+$#16.5 0
+$#17.5 0
+$#f.b 0
+$#19.6 0
+
+Vertex
+
+ChildCount 0
+
+NameCount 9
+0
+$#2.9 $#3.9 0
+$#20.8 0
+$#4.9 $#5.9 0
+$#21.8 0
+$#6.9 $#7.9 0
+$#22.8 0
+$#8.9 $#9.9 0
+$#23.8 0
+
+EndMap
+
+ElementMap 2 1 3
+
+Edge
+
+ChildCount 1
+1 0 12 447 1 ;:H1bf,E 0
+
+NameCount 0
+
+Face
+
+ChildCount 1
+1 0 6 447 1 ;:H1bf,F 0
+
+NameCount 0
+
+Vertex
+
+ChildCount 1
+1 0 8 447 1 ;:H1bf,V 0
+
+NameCount 0
+
+EndMap
+]]>
+          </ElementMap2>
+        </Property>
+        <Property name="SingleSolid" type="App::PropertyBool">
+          <Bool value="true"/>
+        </Property>
+        <Property name="Tip" type="App::PropertyLink">
+          <Link value="Pad"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="12"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="_ExportChildren" type="App::PropertyLinkList" status="218104320">
+          <LinkList count="2">
+            <Link value="Pad"/>
+            <Link value="LCS_1"/>
+          </LinkList>
+        </Property>
+        <Property name="_GroupVersion" type="App::PropertyInteger" status="218103808">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Origin">
+      <Properties Count="10" TransientCount="2">
+        <_Property name="Group" type="App::PropertyLinkList" status="16"/>
+        <_Property name="_GroupTouched" type="App::PropertyBool" status="100663296"/>
+        <Property name="ClaimAllChildren" type="App::PropertyBool" status="8">
+          <Bool value="false"/>
+        </Property>
+        <Property name="ExportMode" type="App::PropertyEnumeration" status="8">
+          <Integer value="0"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Origin"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="OriginFeatures" type="App::PropertyLinkList" status="201326592">
+          <LinkList count="6">
+            <Link value="X_Axis"/>
+            <Link value="Y_Axis"/>
+            <Link value="Z_Axis"/>
+            <Link value="XY_Plane"/>
+            <Link value="XZ_Plane"/>
+            <Link value="YZ_Plane"/>
+          </LinkList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="11"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="false"/>
+        </Property>
+        <Property name="_ExportChildren" type="App::PropertyLinkList" status="218104320">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="_GroupVersion" type="App::PropertyInteger" status="218103808">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="X_Axis">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="X_Axis"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="X_Axis"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="5"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Y_Axis">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Y_Axis"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.5000000000000000" Q1="0.5000000000000000" Q2="0.5000000000000000" Q3="0.5000000000000001" A="2.0943951023931953" Ox="0.5773502691896258" Oy="0.5773502691896258" Oz="0.5773502691896258"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="Y_Axis"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="6"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Z_Axis">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Z_Axis"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.5000000000000001" Q1="0.5000000000000001" Q2="0.5000000000000001" Q3="-0.4999999999999998" A="4.1887902047863905" Ox="0.5773502691896258" Oy="0.5773502691896258" Oz="0.5773502691896258"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="Z_Axis"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="7"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="XY_Plane">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="XY_Plane"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="XY_Plane"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="8"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="XZ_Plane">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="XZ_Plane"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.7071067811865476" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="0.7071067811865475" A="1.5707963267948968" Ox="1.0000000000000000" Oy="0.0000000000000000" Oz="0.0000000000000000"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="XZ_Plane"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="9"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="YZ_Plane">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="YZ_Plane"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.5000000000000000" Q1="0.5000000000000000" Q2="0.5000000000000000" Q3="0.5000000000000001" A="2.0943951023931953" Ox="0.5773502691896258" Oy="0.5773502691896258" Oz="0.5773502691896258"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="YZ_Plane"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="10"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Sketch" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="Part::AttachExtension" name="AttachExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="22" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ArcFitTolerance" type="App::PropertyPrecision">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="AttacherType" type="App::PropertyString" status="8">
+          <String value="Attacher::AttachEnginePlane"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AttachmentSupport" type="App::PropertyLinkSubList">
+          <LinkSubList count="1">
+            <Link obj="XY_Plane" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="Constraints" type="Sketcher::PropertyConstraintList">
+          <ConstraintList count="11">
+            <Constrain Name="" Type="1" Value="0.0000000000000000" First="0" FirstPos="2" Second="1" SecondPos="1" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="1" Value="0.0000000000000000" First="1" FirstPos="2" Second="2" SecondPos="1" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="1" Value="0.0000000000000000" First="2" FirstPos="2" Second="3" SecondPos="1" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="1" Value="0.0000000000000000" First="3" FirstPos="2" Second="0" SecondPos="1" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="2" Value="0.0000000000000000" First="0" FirstPos="0" Second="-2000" SecondPos="0" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="2" Value="0.0000000000000000" First="2" FirstPos="0" Second="-2000" SecondPos="0" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="3" Value="0.0000000000000000" First="1" FirstPos="0" Second="-2000" SecondPos="0" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="3" Value="0.0000000000000000" First="3" FirstPos="0" Second="-2000" SecondPos="0" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="12" Value="0.0000000000000000" First="1" FirstPos="0" Second="2" SecondPos="0" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="1" Value="0.0000000000000000" First="1" FirstPos="2" Second="-1" SecondPos="1" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+            <Constrain Name="" Type="7" Value="10.0000000000000000" First="0" FirstPos="1" Second="0" SecondPos="2" Third="-2000" ThirdPos="0" LabelDistance="2.5654530525207520" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+          </ConstraintList>
+        </Property>
+        <Property name="Exports" type="App::PropertyLinkListHidden" status="67108864">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="ExternalGeo" type="Part::PropertyGeometryList" status="67108864">
+          <GeometryList count="2">
+            <Geometry type="Part::GeomLineSegment" id="-1" migrated="1">
+              <GeoExtensions count="2">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="-1" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000010"/>
+                <GeoExtension type="Sketcher::ExternalGeometryExtension" Ref="" Flags="0"/>
+              </GeoExtensions>
+              <LineSegment StartX="0.0000000000000000" StartY="0.0000000000000000" StartZ="0.0000000000000000" EndX="1.0000000000000000" EndY="0.0000000000000000" EndZ="0.0000000000000000"/>
+              <Construction value="1"/>
+            </Geometry>
+            <Geometry type="Part::GeomLineSegment" id="-2" migrated="1">
+              <GeoExtensions count="2">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="-2" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000010"/>
+                <GeoExtension type="Sketcher::ExternalGeometryExtension" Ref="" Flags="0"/>
+              </GeoExtensions>
+              <LineSegment StartX="0.0000000000000000" StartY="0.0000000000000000" StartZ="0.0000000000000000" EndX="0.0000000000000000" EndY="1.0000000000000000" EndZ="0.0000000000000000"/>
+              <Construction value="1"/>
+            </Geometry>
+          </GeometryList>
+        </Property>
+        <Property name="ExternalGeometry" type="App::PropertyLinkSubList" status="16777216">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="FullyConstrained" type="App::PropertyBool" status="218103808">
+          <Bool value="true"/>
+        </Property>
+        <Property name="Geometry" type="Part::PropertyGeometryList" status="8192">
+          <GeometryList count="4">
+            <Geometry type="Part::GeomLineSegment" id="1" migrated="1">
+              <GeoExtensions count="1">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="1" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000000"/>
+              </GeoExtensions>
+              <LineSegment StartX="-10.0000000000000000" StartY="10.0000000000000000" StartZ="0.0000000000000000" EndX="0.0000000000000000" EndY="10.0000000000000000" EndZ="0.0000000000000000"/>
+              <Construction value="0"/>
+            </Geometry>
+            <Geometry type="Part::GeomLineSegment" id="2" migrated="1">
+              <GeoExtensions count="1">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="2" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000000"/>
+              </GeoExtensions>
+              <LineSegment StartX="0.0000000000000000" StartY="10.0000000000000000" StartZ="0.0000000000000000" EndX="0.0000000000000000" EndY="0.0000000000000000" EndZ="0.0000000000000000"/>
+              <Construction value="0"/>
+            </Geometry>
+            <Geometry type="Part::GeomLineSegment" id="3" migrated="1">
+              <GeoExtensions count="1">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="3" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000000"/>
+              </GeoExtensions>
+              <LineSegment StartX="0.0000000000000000" StartY="0.0000000000000002" StartZ="0.0000000000000000" EndX="-10.0000000000000000" EndY="0.0000000000000002" EndZ="0.0000000000000000"/>
+              <Construction value="0"/>
+            </Geometry>
+            <Geometry type="Part::GeomLineSegment" id="4" migrated="1">
+              <GeoExtensions count="1">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="4" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000000"/>
+              </GeoExtensions>
+              <LineSegment StartX="-10.0000000000000000" StartY="0.0000000000000002" StartZ="0.0000000000000000" EndX="-10.0000000000000000" EndY="10.0000000000000000" EndZ="0.0000000000000000"/>
+              <Construction value="0"/>
+            </Geometry>
+          </GeometryList>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Sketch"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="MapMode" type="App::PropertyEnumeration">
+          <Integer value="5"/>
+        </Property>
+        <Property name="MapPathParameter" type="App::PropertyFloat" status="8">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="MapReversed" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388612">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="Sketch.Shape.brp"/>
+          <ElementMap new="1" count="1"><Element key="Dummy" value="Dummy"/></ElementMap>
+          <ElementMap2 count="12">
+<![CDATA[
+3 PostfixCount 3
+Edge
+Vertex
+;SKT
+
+MapCount 1
+
+ElementMap 1 3 2
+
+Edge
+
+ChildCount 0
+
+NameCount 5
+0
+;g1.3 0
+;g2.3 0
+;g3.3 0
+;g4.3 0
+
+Vertex
+
+ChildCount 0
+
+NameCount 5
+0
+;g1v1.3 ;g4v2.3 0
+;g1v2.3 ;g2v1.3 0
+;g2v2.3 ;g3v1.3 0
+;g3v2.3 ;g4v1.3 0
+
+EndMap
+]]>
+          </ElementMap2>
+        </Property>
+        <Property name="Support" type="App::PropertyLinkSubList" status="67108864">
+          <LinkSubList count="1">
+            <Link obj="XY_Plane" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="13"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="false"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Pad">
+      <Properties Count="42" TransientCount="2">
+        <_Property name="_Body" type="App::PropertyLinkHidden" status="251658241"/>
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="AddSubShape" type="Part::PropertyPartShape">
+          <Part HasherIndex="0" ElementMap="1.15.70200.4" file="Pad.AddSubShape.brp"/>
+          <ElementMap new="1" count="1"><Element key="Dummy" value="Dummy"/></ElementMap>
+          <ElementMap2 count="30">
+<![CDATA[
+2 PostfixCount 11
+Edge
+Face
+Vertex
+;:G;XTR;:H1be:7,E
+;:G;XTR;:H1be:7,F
+;:G0;XTR;:H1be:8,F
+;:U;XTR;:H1be:7,E
+;:U;XTR;:H1be:7,V
+;:H1be,V
+;:H1be,E
+;FAC;:H1be:4,F
+
+MapCount 1
+
+ElementMap 1 2 3
+
+Edge
+
+ChildCount 0
+
+NameCount 13
+0
+$#11.4 0
+$#12.4 0
+$#a.a 0
+$#1b.7 0
+$#13.4 0
+$#b.a 0
+$#1c.7 0
+$#14.4 0
+$#c.a 0
+$#1d.7 0
+$#d.a 0
+$#1e.7 0
+
+Face
+
+ChildCount 0
+
+NameCount 7
+0
+$#f.5 0
+$#15.5 0
+$#16.5 0
+$#17.5 0
+$#f.b 0
+$#19.6 0
+
+Vertex
+
+ChildCount 0
+
+NameCount 9
+0
+$#2.9 $#3.9 0
+$#20.8 0
+$#4.9 $#5.9 0
+$#21.8 0
+$#6.9 $#7.9 0
+$#22.8 0
+$#8.9 $#9.9 0
+$#23.8 0
+
+EndMap
+]]>
+          </ElementMap2>
+        </Property>
+        <Property name="AddSubType" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="AllowMultiFace" type="App::PropertyBool">
+          <Bool value="true"/>
+        </Property>
+        <Property name="AlongSketchNormal" type="App::PropertyBool" status="4">
+          <Bool value="false"/>
+        </Property>
+        <Property name="BaseFeature" type="App::PropertyLink" status="8">
+          <Link value=""/>
+        </Property>
+        <Property name="CheckUpToFaceLimits" type="App::PropertyBool">
+          <Bool value="true"/>
+        </Property>
+        <Property name="ClaimChildren" type="App::PropertyBool" status="134217728">
+          <Bool value="false"/>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="Direction" type="App::PropertyVector" status="4">
+          <PropertyVector valueX="0.0000000000000000" valueY="0.0000000000000000" valueZ="1.0000000000000000"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Fit" type="App::PropertyDistance">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="FitJoin" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="InnerFit" type="App::PropertyDistance">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="InnerFitJoin" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="InnerTaperAngle" type="App::PropertyAngle">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="InnerTaperAngleRev" type="App::PropertyAngle">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Pad"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Length" type="App::PropertyLength">
+          <Float value="15.0000000000000000"/>
+        </Property>
+        <Property name="Length2" type="App::PropertyLength">
+          <Float value="100.0000000000000000"/>
+        </Property>
+        <Property name="Linearize" type="App::PropertyBool">
+          <Bool value="true"/>
+        </Property>
+        <Property name="Midplane" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="NewSolid" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Offset" type="App::PropertyLength">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388620">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Profile" type="App::PropertyLinkSub">
+          <LinkSub value="Sketch" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ReferenceAxis" type="App::PropertyLinkSub">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="Refine" type="App::PropertyBool">
+          <Bool value="true"/>
+        </Property>
+        <Property name="Reversed" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part HasherIndex="0" ElementMap="1.15.70200.4" file="Pad.Shape.brp"/>
+          <ElementMap new="1" count="1"><Element key="Dummy" value="Dummy"/></ElementMap>
+          <ElementMap2 count="30">
+<![CDATA[
+2 PostfixCount 11
+Edge
+Face
+Vertex
+;:G;XTR;:H1be:7,E
+;:G;XTR;:H1be:7,F
+;:G0;XTR;:H1be:8,F
+;:U;XTR;:H1be:7,E
+;:U;XTR;:H1be:7,V
+;:H1be,V
+;:H1be,E
+;FAC;:H1be:4,F
+
+MapCount 1
+
+ElementMap 1 2 3
+
+Edge
+
+ChildCount 0
+
+NameCount 13
+0
+$#11.4 0
+$#12.4 0
+$#a.a 0
+$#1b.7 0
+$#13.4 0
+$#b.a 0
+$#1c.7 0
+$#14.4 0
+$#c.a 0
+$#1d.7 0
+$#d.a 0
+$#1e.7 0
+
+Face
+
+ChildCount 0
+
+NameCount 7
+0
+$#f.5 0
+$#15.5 0
+$#16.5 0
+$#17.5 0
+$#f.b 0
+$#19.6 0
+
+Vertex
+
+ChildCount 0
+
+NameCount 9
+0
+$#2.9 $#3.9 0
+$#20.8 0
+$#4.9 $#5.9 0
+$#21.8 0
+$#6.9 $#7.9 0
+$#22.8 0
+$#8.9 $#9.9 0
+$#23.8 0
+
+EndMap
+]]>
+          </ElementMap2>
+        </Property>
+        <Property name="Suppress" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="SuppressedShape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="Pad.SuppressedShape.brp"/>
+          <ElementMap/>
+        </Property>
+        <Property name="TaperAngle" type="App::PropertyAngle">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="TaperAngleRev" type="App::PropertyAngle">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="14"/>
+        </Property>
+        <Property name="Type" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="UpToFace" type="App::PropertyLinkSub">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="UseCustomVector" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="UsePipeForDraft" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="_ProfileBasedVersion" type="App::PropertyInteger" status="67108864">
+          <Integer value="1"/>
+        </Property>
+        <Property name="_Siblings" type="App::PropertyLinkList" status="218103808">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Parts" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="App::GroupExtension" name="GroupExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="11" TransientCount="1">
+        <_Property name="_GroupTouched" type="App::PropertyBool" status="100663296"/>
+        <Property name="ClaimAllChildren" type="App::PropertyBool" status="8">
+          <Bool value="true"/>
+        </Property>
+        <Property name="ExportMode" type="App::PropertyEnumeration">
+          <Integer value="1"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Group" type="App::PropertyLinkList">
+          <LinkList count="1">
+            <Link value="Body"/>
+          </LinkList>
+        </Property>
+        <Property name="HiddenChildren" type="App::PropertyMap" group="Group" attr="8" ro="1" hide="1" doc="" status="220200960">
+          <Map count="0">
+          </Map>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Parts"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="28"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="_ExportChildren" type="App::PropertyLinkList" status="218104320">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="_GroupVersion" type="App::PropertyInteger" status="218103808">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Model" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="App::OriginGroupExtension" name="OriginGroupExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="21" TransientCount="2">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <_Property name="_GroupTouched" type="App::PropertyBool" status="100663296"/>
+        <Property name="AssemblyType" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="Part::Link"/>
+        </Property>
+        <Property name="ClaimAllChildren" type="App::PropertyBool" status="8">
+          <Bool value="false"/>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="83886080">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ExportMode" type="App::PropertyEnumeration">
+          <Integer value="1"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Group" type="App::PropertyLinkList">
+          <LinkList count="6">
+            <Link value="LCS_Origin"/>
+            <Link value="Constraints"/>
+            <Link value="Variables"/>
+            <Link value="Configurations"/>
+            <Link value="Body001"/>
+            <Link value="Body002"/>
+          </LinkList>
+        </Property>
+        <Property name="Id" type="App::PropertyString">
+          <String value=""/>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Model"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="License" type="App::PropertyString">
+          <String value=""/>
+        </Property>
+        <Property name="LicenseURL" type="App::PropertyString">
+          <String value=""/>
+        </Property>
+        <Property name="Material" type="App::PropertyMap">
+          <Map count="0">
+          </Map>
+        </Property>
+        <Property name="Meta" type="App::PropertyMap">
+          <Map count="0">
+          </Map>
+        </Property>
+        <Property name="Origin" type="App::PropertyLink" status="67108864">
+          <Link value="Origin001"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388608">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="30"/>
+        </Property>
+        <Property name="Type" type="App::PropertyString">
+          <String value="Assembly"/>
+        </Property>
+        <Property name="Uid" type="App::PropertyUUID">
+          <Uuid value="0ec1ca46-2e24-4946-a1fd-59834b6fb95b"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="_ExportChildren" type="App::PropertyLinkList" status="218104320">
+          <LinkList count="6">
+            <Link value="LCS_Origin"/>
+            <Link value="Constraints"/>
+            <Link value="Variables"/>
+            <Link value="Configurations"/>
+            <Link value="Body001"/>
+            <Link value="Body002"/>
+          </LinkList>
+        </Property>
+        <Property name="_GroupVersion" type="App::PropertyInteger" status="218103808">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Origin001">
+      <Properties Count="10" TransientCount="2">
+        <_Property name="Group" type="App::PropertyLinkList" status="16"/>
+        <_Property name="_GroupTouched" type="App::PropertyBool" status="100663296"/>
+        <Property name="ClaimAllChildren" type="App::PropertyBool" status="8">
+          <Bool value="false"/>
+        </Property>
+        <Property name="ExportMode" type="App::PropertyEnumeration" status="8">
+          <Integer value="0"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Origin001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="OriginFeatures" type="App::PropertyLinkList" status="201326592">
+          <LinkList count="6">
+            <Link value="X_Axis001"/>
+            <Link value="Y_Axis001"/>
+            <Link value="Z_Axis001"/>
+            <Link value="XY_Plane001"/>
+            <Link value="XZ_Plane001"/>
+            <Link value="YZ_Plane001"/>
+          </LinkList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="29"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="false"/>
+        </Property>
+        <Property name="_ExportChildren" type="App::PropertyLinkList" status="218104320">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="_GroupVersion" type="App::PropertyInteger" status="218103808">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="LCS_Origin" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="Part::AttachExtension" name="AttachExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="15" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="AttacherType" type="App::PropertyString" status="8">
+          <String value="Attacher::AttachEngine3D"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AttachmentSupport" type="App::PropertyLinkSubList">
+          <LinkSubList count="1">
+            <Link obj="X_Axis001" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="LCS_Origin"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="MapMode" type="App::PropertyEnumeration">
+          <Integer value="2"/>
+        </Property>
+        <Property name="MapPathParameter" type="App::PropertyFloat" status="8">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="MapReversed" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388612">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="LCS_Origin.Shape.brp"/>
+          <ElementMap/>
+        </Property>
+        <Property name="Support" type="App::PropertyLinkSubList" status="67108864">
+          <LinkSubList count="1">
+            <Link obj="X_Axis001" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="18"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="X_Axis001">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="X_Axis001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="X_Axis"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="19"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Y_Axis001">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Y_Axis001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.5000000000000000" Q1="0.5000000000000000" Q2="0.5000000000000000" Q3="0.5000000000000001" A="2.0943951023931953" Ox="0.5773502691896258" Oy="0.5773502691896258" Oz="0.5773502691896258"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="Y_Axis"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="20"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Z_Axis001">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Z_Axis001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.5000000000000001" Q1="0.5000000000000001" Q2="0.5000000000000001" Q3="-0.4999999999999998" A="4.1887902047863905" Ox="0.5773502691896258" Oy="0.5773502691896258" Oz="0.5773502691896258"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="Z_Axis"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="21"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="XY_Plane001">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="XY_Plane001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="XY_Plane"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="22"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="XZ_Plane001">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="XZ_Plane001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.7071067811865476" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="0.7071067811865475" A="1.5707963267948968" Ox="1.0000000000000000" Oy="0.0000000000000000" Oz="0.0000000000000000"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="XZ_Plane"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="23"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="YZ_Plane001">
+      <Properties Count="7" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="YZ_Plane001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388616">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.5000000000000000" Q1="0.5000000000000000" Q2="0.5000000000000000" Q3="0.5000000000000001" A="2.0943951023931953" Ox="0.5773502691896258" Oy="0.5773502691896258" Oz="0.5773502691896258"/>
+        </Property>
+        <Property name="Role" type="App::PropertyString" status="16777216">
+          <String value="YZ_Plane"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="24"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Constraints" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="App::GroupExtension" name="GroupExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="11" TransientCount="1">
+        <_Property name="_GroupTouched" type="App::PropertyBool" status="100663296"/>
+        <Property name="ClaimAllChildren" type="App::PropertyBool" status="8">
+          <Bool value="true"/>
+        </Property>
+        <Property name="ExportMode" type="App::PropertyEnumeration">
+          <Integer value="1"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Group" type="App::PropertyLinkList">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="HiddenChildren" type="App::PropertyMap" group="Group" attr="8" ro="1" hide="1" doc="" status="220200960">
+          <Map count="0">
+          </Map>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Constraints"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="25"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="_ExportChildren" type="App::PropertyLinkList" status="218104320">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="_GroupVersion" type="App::PropertyInteger" status="218103808">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Variables">
+      <Properties Count="7" TransientCount="0">
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Variables"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Proxy" type="App::PropertyPythonObject">
+          <Python  json="yes" value="bnVsbA==" encoded="yes"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="26"/>
+        </Property>
+        <Property name="Type" type="App::PropertyString" group="" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="App::PropertyContainer"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Configurations" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="App::GroupExtension" name="GroupExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="11" TransientCount="1">
+        <_Property name="_GroupTouched" type="App::PropertyBool" status="100663296"/>
+        <Property name="ClaimAllChildren" type="App::PropertyBool" status="8">
+          <Bool value="true"/>
+        </Property>
+        <Property name="ExportMode" type="App::PropertyEnumeration">
+          <Integer value="1"/>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Group" type="App::PropertyLinkList">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="HiddenChildren" type="App::PropertyMap" group="Group" attr="8" ro="1" hide="1" doc="" status="220200960">
+          <Map count="0">
+          </Map>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Configurations"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="27"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="_ExportChildren" type="App::PropertyLinkList" status="218104320">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="_GroupVersion" type="App::PropertyInteger" status="218103808">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Body001" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="App::LinkExtension" name="LinkExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="36" TransientCount="0">
+        <Property name="AssemblyType" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="Part::Link"/>
+        </Property>
+        <Property name="AttachedBy" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="#LCS_1"/>
+        </Property>
+        <Property name="AttachedTo" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="Parent Assembly#LCS_Origin"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AutoLinkLabel" type="App::PropertyBool" status="67109120">
+          <Bool value="true"/>
+        </Property>
+        <Property name="AutoPlacement" type="App::PropertyBool" status="256">
+          <Bool value="true"/>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="67109120">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ElementCount" type="App::PropertyIntegerConstraint" status="256">
+          <Integer value="0"/>
+        </Property>
+        <Property name="ElementList" type="App::PropertyLinkList" status="266">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="1">
+            <Expression path="Placement" expression="LCS_Origin.Placement * AttachmentOffset * LCS_1.Placement ^ (-1)"/>
+          </ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Body001(Body)"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="LinkClaimChild" type="App::PropertyBool" status="256">
+          <Bool value="false"/>
+        </Property>
+        <Property name="LinkCopyOnChange" type="App::PropertyEnumeration" status="256">
+          <Integer value="0"/>
+        </Property>
+        <Property name="LinkCopyOnChangeGroup" type="App::PropertyLink" status="264">
+          <Link value=""/>
+        </Property>
+        <Property name="LinkCopyOnChangeSource" type="App::PropertyXLink" status="264">
+          <XLink file="" stamp="" name=""/>
+        </Property>
+        <Property name="LinkCopyOnChangeTouched" type="App::PropertyBool" status="264">
+          <Bool value="false"/>
+        </Property>
+        <Property name="LinkExecute" type="App::PropertyString" status="256">
+          <String value=""/>
+        </Property>
+        <Property name="LinkPlacement" type="App::PropertyPlacement" status="264">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="LinkTransform" type="App::PropertyBool" status="256">
+          <Bool value="false"/>
+        </Property>
+        <Property name="LinkedObject" type="App::PropertyXLink" status="256">
+          <XLink file="" stamp="" name="Body"/>
+        </Property>
+        <Property name="Matrix" type="App::PropertyMatrix" status="67109120">
+          <PropertyMatrix a11="1.0000000000000000" a12="0.0000000000000000" a13="0.0000000000000000" a14="0.0000000000000000" a21="0.0000000000000000" a22="1.0000000000000000" a23="0.0000000000000000" a24="0.0000000000000000" a31="0.0000000000000000" a32="0.0000000000000000" a33="1.0000000000000000" a34="0.0000000000000000" a41="0.0000000000000000" a42="0.0000000000000000" a43="0.0000000000000000" a44="1.0000000000000000"/>
+        </Property>
+        <Property name="MatrixList" type="App::PropertyMatrixList" status="67109120">
+          <MatrixList file=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="256">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="PlacementList" type="App::PropertyPlacementList" status="256">
+          <PlacementList file=""/>
+        </Property>
+        <Property name="Scale" type="App::PropertyFloat" status="256">
+          <Float value="1.0000000000000000"/>
+        </Property>
+        <Property name="ScaleList" type="App::PropertyVectorList" status="67109120">
+          <VectorList file=""/>
+        </Property>
+        <Property name="ScaleVector" type="App::PropertyVector" status="264">
+          <PropertyVector valueX="1.0000000000000000" valueY="1.0000000000000000" valueZ="1.0000000000000000"/>
+        </Property>
+        <Property name="ShowElement" type="App::PropertyBool" status="256">
+          <Bool value="true"/>
+        </Property>
+        <Property name="SolverId" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="Asm4EE"/>
+        </Property>
+        <Property name="SyncGroupVisibility" type="App::PropertyBool" status="256">
+          <Bool value="false"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="31"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="VisibilityList" type="App::PropertyBoolList" status="266">
+          <BoolList value=""/>
+        </Property>
+        <Property name="_LinkOwner" type="App::PropertyInteger" status="201326592">
+          <Integer value="0"/>
+        </Property>
+        <Property name="_LinkVersion" type="App::PropertyInteger" status="83886080">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="LCS_1" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="Part::AttachExtension" name="AttachExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="15" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="AttacherType" type="App::PropertyString" status="8">
+          <String value="Attacher::AttachEngine3D"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AttachmentSupport" type="App::PropertyLinkSubList">
+          <LinkSubList count="1">
+            <Link obj="XY_Plane" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="LCS_1"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="MapMode" type="App::PropertyEnumeration">
+          <Integer value="5"/>
+        </Property>
+        <Property name="MapPathParameter" type="App::PropertyFloat" status="8">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="MapReversed" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388612">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="LCS_1.Shape.brp"/>
+          <ElementMap/>
+        </Property>
+        <Property name="Support" type="App::PropertyLinkSubList" status="67108864">
+          <LinkSubList count="1">
+            <Link obj="XY_Plane" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="32"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Body002" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="App::LinkExtension" name="LinkExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="36" TransientCount="0">
+        <Property name="AssemblyType" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="Part::Link"/>
+        </Property>
+        <Property name="AttachedBy" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="#LCS_1"/>
+        </Property>
+        <Property name="AttachedTo" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="Parent Assembly#LCS_Origin"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <PropertyPlacement Px="0.0000000000000000" Py="20.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AutoLinkLabel" type="App::PropertyBool" status="67109120">
+          <Bool value="true"/>
+        </Property>
+        <Property name="AutoPlacement" type="App::PropertyBool" status="256">
+          <Bool value="true"/>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="67109120">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ElementCount" type="App::PropertyIntegerConstraint" status="256">
+          <Integer value="0"/>
+        </Property>
+        <Property name="ElementList" type="App::PropertyLinkList" status="266">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="1">
+            <Expression path="Placement" expression="LCS_Origin.Placement * AttachmentOffset * LCS_1.Placement ^ (-1)"/>
+          </ExpressionEngine>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Body002(Body)"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="LinkClaimChild" type="App::PropertyBool" status="256">
+          <Bool value="false"/>
+        </Property>
+        <Property name="LinkCopyOnChange" type="App::PropertyEnumeration" status="256">
+          <Integer value="0"/>
+        </Property>
+        <Property name="LinkCopyOnChangeGroup" type="App::PropertyLink" status="264">
+          <Link value=""/>
+        </Property>
+        <Property name="LinkCopyOnChangeSource" type="App::PropertyXLink" status="264">
+          <XLink file="" stamp="" name=""/>
+        </Property>
+        <Property name="LinkCopyOnChangeTouched" type="App::PropertyBool" status="264">
+          <Bool value="false"/>
+        </Property>
+        <Property name="LinkExecute" type="App::PropertyString" status="256">
+          <String value=""/>
+        </Property>
+        <Property name="LinkPlacement" type="App::PropertyPlacement" status="264">
+          <PropertyPlacement Px="0.0000000000000000" Py="20.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="LinkTransform" type="App::PropertyBool" status="256">
+          <Bool value="false"/>
+        </Property>
+        <Property name="LinkedObject" type="App::PropertyXLink" status="256">
+          <XLink file="" stamp="" name="Body"/>
+        </Property>
+        <Property name="Matrix" type="App::PropertyMatrix" status="67109120">
+          <PropertyMatrix a11="1.0000000000000000" a12="0.0000000000000000" a13="0.0000000000000000" a14="0.0000000000000000" a21="0.0000000000000000" a22="1.0000000000000000" a23="0.0000000000000000" a24="0.0000000000000000" a31="0.0000000000000000" a32="0.0000000000000000" a33="1.0000000000000000" a34="0.0000000000000000" a41="0.0000000000000000" a42="0.0000000000000000" a43="0.0000000000000000" a44="1.0000000000000000"/>
+        </Property>
+        <Property name="MatrixList" type="App::PropertyMatrixList" status="67109120">
+          <MatrixList file=""/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="256">
+          <PropertyPlacement Px="0.0000000000000000" Py="20.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="PlacementList" type="App::PropertyPlacementList" status="256">
+          <PlacementList file=""/>
+        </Property>
+        <Property name="Scale" type="App::PropertyFloat" status="256">
+          <Float value="1.0000000000000000"/>
+        </Property>
+        <Property name="ScaleList" type="App::PropertyVectorList" status="67109120">
+          <VectorList file=""/>
+        </Property>
+        <Property name="ScaleVector" type="App::PropertyVector" status="264">
+          <PropertyVector valueX="1.0000000000000000" valueY="1.0000000000000000" valueZ="1.0000000000000000"/>
+        </Property>
+        <Property name="ShowElement" type="App::PropertyBool" status="256">
+          <Bool value="true"/>
+        </Property>
+        <Property name="SolverId" type="App::PropertyString" group="Assembly" attr="0" ro="0" hide="0" doc="" status="2097152">
+          <String value="Asm4EE"/>
+        </Property>
+        <Property name="SyncGroupVisibility" type="App::PropertyBool" status="256">
+          <Bool value="false"/>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="33"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="VisibilityList" type="App::PropertyBoolList" status="266">
+          <BoolList value=""/>
+        </Property>
+        <Property name="_LinkOwner" type="App::PropertyInteger" status="201326592">
+          <Integer value="0"/>
+        </Property>
+        <Property name="_LinkVersion" type="App::PropertyInteger" status="83886080">
+          <Integer value="1"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Box001" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="Part::AttachExtension" name="AttachExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="18" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="AttacherType" type="App::PropertyString" status="8">
+          <String value="Attacher::AttachEngine3D"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement" status="8">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AttachmentSupport" type="App::PropertyLinkSubList">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="Height" type="App::PropertyLength">
+          <Float value="10.0000000000000000"/>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Cube001"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="Length" type="App::PropertyLength">
+          <Float value="10.0000000000000000"/>
+        </Property>
+        <Property name="MapMode" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="MapPathParameter" type="App::PropertyFloat" status="8">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="MapReversed" type="App::PropertyBool" status="8">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388608">
+          <PropertyPlacement Px="0.0000000000000000" Py="20.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="Box001.Shape.brp"/>
+          <ElementMap/>
+        </Property>
+        <Property name="Support" type="App::PropertyLinkSubList" status="67108864">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="34"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+        <Property name="Width" type="App::PropertyLength">
+          <Float value="10.0000000000000000"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Cylinder" Extensions="True">
+      <Extensions Count="2">
+        <Extension type="Part::AttachExtension" name="AttachExtension">
+        </Extension>
+        <Extension type="Part::PrismExtension" name="PrismExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="20" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="Angle" type="App::PropertyAngle">
+          <Float value="360.0000000000000000"/>
+        </Property>
+        <Property name="AttacherType" type="App::PropertyString" status="8">
+          <String value="Attacher::AttachEngine3D"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement" status="8">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AttachmentSupport" type="App::PropertyLinkSubList">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="FirstAngle" type="App::PropertyAngle">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="Height" type="App::PropertyLength">
+          <Float value="10.0000000000000000"/>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Cylinder"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value="Export"/>
+        </Property>
+        <Property name="MapMode" type="App::PropertyEnumeration">
+          <Integer value="0"/>
+        </Property>
+        <Property name="MapPathParameter" type="App::PropertyFloat" status="8">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="MapReversed" type="App::PropertyBool" status="8">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388608">
+          <PropertyPlacement Px="0.0000000000000000" Py="-14.8000000000000007" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Radius" type="App::PropertyLength">
+          <Float value="2.0000000000000000"/>
+        </Property>
+        <Property name="SecondAngle" type="App::PropertyAngle">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="Cylinder.Shape.brp"/>
+          <ElementMap/>
+        </Property>
+        <Property name="Support" type="App::PropertyLinkSubList" status="67108864">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="35"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+    <Object name="Sketch001" Extensions="True">
+      <Extensions Count="1">
+        <Extension type="Part::AttachExtension" name="AttachExtension">
+        </Extension>
+      </Extensions>
+      <Properties Count="22" TransientCount="1">
+        <_Property name="_ElementMapVersion" type="App::PropertyString" status="234881024"/>
+        <Property name="ArcFitTolerance" type="App::PropertyPrecision">
+          <Float value="0.0000010000000000"/>
+        </Property>
+        <Property name="AttacherType" type="App::PropertyString" status="8">
+          <String value="Attacher::AttachEnginePlane"/>
+        </Property>
+        <Property name="AttachmentOffset" type="App::PropertyPlacement">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="AttachmentSupport" type="App::PropertyLinkSubList">
+          <LinkSubList count="1">
+            <Link obj="XY_Plane" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="ColoredElements" type="App::PropertyLinkSubHidden" status="218103808">
+          <LinkSub value="" count="0">
+          </LinkSub>
+        </Property>
+        <Property name="Constraints" type="Sketcher::PropertyConstraintList">
+          <ConstraintList count="1">
+            <Constrain Name="" Type="1" Value="0.0000000000000000" First="0" FirstPos="3" Second="-1" SecondPos="1" Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+          </ConstraintList>
+        </Property>
+        <Property name="Exports" type="App::PropertyLinkListHidden" status="67108864">
+          <LinkList count="0">
+          </LinkList>
+        </Property>
+        <Property name="ExpressionEngine" type="App::PropertyExpressionEngine" status="67108864">
+          <ExpressionEngine count="0"></ExpressionEngine>
+        </Property>
+        <Property name="ExternalGeo" type="Part::PropertyGeometryList" status="67108864">
+          <GeometryList count="2">
+            <Geometry type="Part::GeomLineSegment" id="-1" migrated="1">
+              <GeoExtensions count="2">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="-1" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000010"/>
+                <GeoExtension type="Sketcher::ExternalGeometryExtension" Ref="" Flags="0"/>
+              </GeoExtensions>
+              <LineSegment StartX="0.0000000000000000" StartY="0.0000000000000000" StartZ="0.0000000000000000" EndX="1.0000000000000000" EndY="0.0000000000000000" EndZ="0.0000000000000000"/>
+              <Construction value="1"/>
+            </Geometry>
+            <Geometry type="Part::GeomLineSegment" id="-2" migrated="1">
+              <GeoExtensions count="2">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="-2" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000010"/>
+                <GeoExtension type="Sketcher::ExternalGeometryExtension" Ref="" Flags="0"/>
+              </GeoExtensions>
+              <LineSegment StartX="0.0000000000000000" StartY="0.0000000000000000" StartZ="0.0000000000000000" EndX="0.0000000000000000" EndY="1.0000000000000000" EndZ="0.0000000000000000"/>
+              <Construction value="1"/>
+            </Geometry>
+          </GeometryList>
+        </Property>
+        <Property name="ExternalGeometry" type="App::PropertyLinkSubList" status="16777216">
+          <LinkSubList count="0">
+          </LinkSubList>
+        </Property>
+        <Property name="FullyConstrained" type="App::PropertyBool" status="218103808">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Geometry" type="Part::PropertyGeometryList" status="8192">
+          <GeometryList count="1">
+            <Geometry type="Part::GeomCircle" id="1" migrated="1">
+              <GeoExtensions count="1">
+                <GeoExtension type="Sketcher::SketchGeometryExtension" id="1" internalGeometryType="0" geometryModeFlags="00000000000000000000000000000000"/>
+              </GeoExtensions>
+              <Circle CenterX="0.0000000000000000" CenterY="0.0000000000000000" CenterZ="0.0000000000000000" NormalX="0.0000000000000000" NormalY="0.0000000000000000" NormalZ="1.0000000000000000" AngleXU="-0.0000000000000000" Radius="25.0425350000000009"/>
+              <Construction value="0"/>
+            </Geometry>
+          </GeometryList>
+        </Property>
+        <Property name="Label" type="App::PropertyString" status="134217728">
+          <String value="Circle"/>
+        </Property>
+        <Property name="Label2" type="App::PropertyString" status="128">
+          <String value=""/>
+        </Property>
+        <Property name="MapMode" type="App::PropertyEnumeration">
+          <Integer value="5"/>
+        </Property>
+        <Property name="MapPathParameter" type="App::PropertyFloat" status="8">
+          <Float value="0.0000000000000000"/>
+        </Property>
+        <Property name="MapReversed" type="App::PropertyBool">
+          <Bool value="false"/>
+        </Property>
+        <Property name="Placement" type="App::PropertyPlacement" status="8388612">
+          <PropertyPlacement Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000" Q0="0.0000000000000000" Q1="0.0000000000000000" Q2="0.0000000000000000" Q3="1.0000000000000000" A="0.0000000000000000" Ox="0.0000000000000000" Oy="0.0000000000000000" Oz="1.0000000000000000"/>
+        </Property>
+        <Property name="Shape" type="Part::PropertyPartShape">
+          <Part ElementMap="0.15.70200.4" file="Sketch001.Shape.brp"/>
+          <ElementMap new="1" count="1"><Element key="Dummy" value="Dummy"/></ElementMap>
+          <ElementMap2 count="2">
+<![CDATA[
+4 PostfixCount 3
+Edge
+Vertex
+;SKT
+
+MapCount 1
+
+ElementMap 1 4 2
+
+Edge
+
+ChildCount 0
+
+NameCount 2
+0
+;g1.3 0
+
+Vertex
+
+ChildCount 0
+
+NameCount 2
+0
+;g1v1.3 0
+
+EndMap
+]]>
+          </ElementMap2>
+        </Property>
+        <Property name="Support" type="App::PropertyLinkSubList" status="67108864">
+          <LinkSubList count="1">
+            <Link obj="XY_Plane" sub=""/>
+          </LinkSubList>
+        </Property>
+        <Property name="TreeRank" type="App::PropertyInteger" status="2184">
+          <Integer value="36"/>
+        </Property>
+        <Property name="Visibility" type="App::PropertyBool" status="648">
+          <Bool value="true"/>
+        </Property>
+      </Properties>
+    </Object>
+  </ObjectData>
+</Document>

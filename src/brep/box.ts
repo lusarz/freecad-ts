@@ -1,6 +1,5 @@
 import { IDENTITY_PLACEMENT, type Placement } from '../math/placement.js';
-import { quaternionToRotationMatrix } from '../math/quaternion.js';
-import { real15, real17 } from './format.js';
+import { formatLocationEntry, real15, real17 } from './format.js';
 import { BOX_BODY_TEMPLATE } from './box-template.js';
 
 const HEADER = '\nCASCADE Topology V1, (c) Matra-Datavision\n';
@@ -34,17 +33,5 @@ export function buildBoxBrep(
     .replaceAll('__W17__', real17(width))
     .replaceAll('__H17__', real17(height));
 
-  return HEADER + `Locations 1\n${formatLocationRecord(placement)}` + body;
-}
-
-/** One `Locations` entry (a 3x4 affine matrix, row-major: rotation columns + translation). */
-function formatLocationRecord(placement: Placement): string {
-  const r = quaternionToRotationMatrix(placement.rotation);
-  const { x: tx, y: ty, z: tz } = placement.position;
-  const rows = [
-    [...r[0], tx],
-    [...r[1], ty],
-    [...r[2], tz],
-  ];
-  return `1\n${rows.map((row) => `${row.map(real15).join(' ')} \n`).join('')}`;
+  return HEADER + `Locations 1\n${formatLocationEntry(placement)}` + body;
 }

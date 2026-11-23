@@ -11,11 +11,29 @@ important finding" first if you haven't.
   FreeCAD-written boxes from `docs/samples/EngineBlock.FCStd` (same object at a translation, a
   different rotated object) and matches byte-for-byte — see `tests/brep/box.test.ts` and the
   "Confirmed" section of `geometry-and-brep.md`.
-- **Not done**: everything else — no other object types, no `GuiDocument.xml`, no dependency
-  graph (`Dependencies="0"` always, relying on callers adding objects in a valid order — trivially
-  true today since `Part::Box` has no cross-object references), no round-trip-tested *open in a
-  real FreeCAD* (see "Open risks" below — this is the one thing Phase 0 called for that still
-  hasn't happened).
+- **Done**: a FreeCAD-like **sketch → pad** workflow — `FreeCADDocument.addBody()` (auto-creating
+  its `App::Origin` + 6 standard datum objects, matching what FreeCAD itself does),
+  `Body.newSketch(planeName)` returning a `Sketch` with `addLine`/`addRectangle`, and
+  `Body.pad(sketch, { length })` (`src/document/body.ts`). Straight-edge profiles only, one
+  sketch + one pad per Body (chaining a second feature isn't implemented — `pad()` throws if
+  called twice on the same Body). The general N-sided prism BRep writer (`src/brep/prism.ts`) and
+  the sketch-as-loose-wire BRep writer (`src/brep/wire.ts`) are new, not templated off a single
+  real file the way `box.ts` is — they're verified numerically instead (outward normals, exact
+  vertex placement, record-count identities) in `tests/brep/prism.test.ts`/`wire.test.ts`, plus an
+  end-to-end check against a *rotated* sketch plane in `tests/document-body.test.ts`. See
+  `geometry-and-brep.md`'s "Generalizing beyond templating" and "Sketcher geometry and
+  constraints" sections for what's grounded in real files vs. derived from first principles.
+  Sketch constraints (`Coincident`/`Horizontal`/`Vertical`/`Distance`) are real,
+  FreeCAD-recognized constraint records — see that doc's note on what "real constraints" means
+  here (emitted together with already-consistent geometry, not solved from scratch; no 2D
+  constraint solver exists in this library).
+- **Not done**: any other object type (`Part::Cylinder`, booleans, circles/arcs in a sketch,
+  chaining multiple pads onto one body), no `GuiDocument.xml`, no dependency graph
+  (`Dependencies="0"` always, relying on callers adding objects in a valid order — Body/Sketch/Pad
+  maintain this themselves by construction), and — still — no round-trip-tested *open in a real
+  FreeCAD* (see "Open risks" below; this is the one thing Phase 0 called for that still hasn't
+  happened, and it now matters more, since the sketch/pad geometry code has no real file to check
+  itself against the way `box.ts` does).
 
 ## The shape of the problem
 
@@ -83,10 +101,14 @@ especially:
   - Does the zip need the `FreeCAD Document` archive comment (not reproduced — see
     `fcstd-container-format.md`) or any other zip metadata `fflate`'s `zipSync` doesn't produce?
 
-**Phase 1 — container + hand-authored/pre-generated BRep.** ✅ **Done for `Part::Box`.** Still
-missing: `Part::Cylinder`/`Part::Sphere`/`Part::Cone` (same approach would work — see
-`geometry-and-brep.md`'s primitive-surface list — but each needs its own real-sample-file
-grounding the way `box-template.ts` did for the box, not a from-the-spec derivation).
+**Phase 1 — container + hand-authored/pre-generated BRep.** ✅ **Done for `Part::Box`, and for a
+straight-edge sketch → single pad workflow** (general N-sided prism, not templated — see
+`geometry-and-brep.md`). Still missing: `Part::Cylinder`/`Part::Sphere`/`Part::Cone` (same
+box-template approach would work — see `geometry-and-brep.md`'s primitive-surface list — but each
+needs its own real-sample-file grounding the way `box-template.ts` did, not a from-the-spec
+derivation), circles/arcs in a sketch (needs cylindrical BRep surfaces, not just planes — bigger
+jump than the straight-edge prism generalization was), and chaining multiple features onto one
+Body (needs an actual boolean fuse between the new and previous feature's solids).
 
 **Phase 2 — OCCT-WASM geometry kernel.** Swap/extend the geometry layer to delegate to
 `opencascade.js`/`occt-wasm`, unlocking booleans, fillets/chamfers, extrusions, sketches, and

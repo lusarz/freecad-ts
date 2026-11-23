@@ -1,5 +1,6 @@
 import type { Placement } from '../math/placement.js';
 import { axisAngle } from '../math/placement.js';
+import type { SketchConstraint, SketchLineSegment, SketchPointRef } from '../sketch/types.js';
 import { escapeXmlAttribute } from './escape.js';
 
 /**
@@ -28,7 +29,22 @@ export type PropertyValue =
   | { readonly kind: 'App::PropertyMap'; readonly value: ReadonlyMap<string, string> }
   | { readonly kind: 'App::PropertyPlacement'; readonly value: Placement }
   /** A shape stored in an external `.brp` file, e.g. `Part::PropertyPartShape`. */
-  | { readonly kind: 'Part::PropertyPartShape'; readonly file: string };
+  | { readonly kind: 'Part::PropertyPartShape'; readonly file: string }
+  /** A single object reference by name; `value: ''` means "no link". */
+  | { readonly kind: 'App::PropertyLink' | 'App::PropertyLinkHidden'; readonly value: string }
+  | { readonly kind: 'App::PropertyLinkList'; readonly value: readonly string[] }
+  /** A reference to one object, optionally qualified by sub-element names (faces/edges/...) —
+   * empty `subElements` is the common case of "the whole object". */
+  | {
+      readonly kind: 'App::PropertyLinkSub';
+      readonly object: string;
+      readonly subElements?: readonly string[];
+    }
+  | { readonly kind: 'Part::PropertyGeometryList'; readonly value: readonly SketchLineSegment[] }
+  | {
+      readonly kind: 'Sketcher::PropertyConstraintList';
+      readonly value: readonly SketchConstraint[];
+    };
 
 export interface PropertyField {
   readonly name: string;
@@ -69,6 +85,17 @@ export function renderProperty(field: PropertyField, indent: string): string {
         `${open}\n${indent}  <Part ElementMap="" file="${escapeXmlAttribute(value.file)}"/>\n` +
         `${indent}  <ElementMap/>\n${close}`
       );
+    case 'App::PropertyLink':
+    case 'App::PropertyLinkHidden':
+      return `${open}\n${indent}  <Link value="${escapeXmlAttribute(value.value)}"/>\n${close}`;
+    case 'App::PropertyLinkList':
+      return `${open}\n${renderLinkList(value.value, `${indent}  `)}\n${close}`;
+    case 'App::PropertyLinkSub':
+      return `${open}\n${renderLinkSub(value.object, value.subElements ?? [], `${indent}  `)}\n${close}`;
+    case 'Part::PropertyGeometryList':
+      return `${open}\n${renderGeometryList(value.value, `${indent}  `)}\n${close}`;
+    case 'Sketcher::PropertyConstraintList':
+      return `${open}\n${renderConstraintList(value.value, `${indent}  `)}\n${close}`;
   }
 }
 
@@ -101,4 +128,94 @@ function renderPlacement(placement: Placement, indent: string): string {
 function formatDocFloat(value: number): string {
   const normalized = value === 0 ? 0 : value;
   return normalized.toFixed(16);
+}
+
+function renderLinkList(names: readonly string[], indent: string): string {
+  if (names.length === 0) {
+    return `${indent}<LinkList count="0">\n${indent}</LinkList>`;
+  }
+  const items = names
+    .map((name) => `${indent}  <Link value="${escapeXmlAttribute(name)}"/>`)
+    .join('\n');
+  return `${indent}<LinkList count="${names.length}">\n${items}\n${indent}</LinkList>`;
+}
+
+function renderLinkSub(object: string, subElements: readonly string[], indent: string): string {
+  if (subElements.length === 0) {
+    return `${indent}<LinkSub value="${escapeXmlAttribute(object)}" count="0">\n${indent}</LinkSub>`;
+  }
+  const items = subElements
+    .map((sub) => `${indent}  <Sub value="${escapeXmlAttribute(sub)}"/>`)
+    .join('\n');
+  return (
+    `${indent}<LinkSub value="${escapeXmlAttribute(object)}" count="${subElements.length}">\n` +
+    `${items}\n${indent}</LinkSub>`
+  );
+}
+
+/**
+ * Renders a `Sketcher::SketchObject`'s `Geometry`/`ExternalGeo` property — see
+ * docs/geometry-and-brep.md's Sketcher research for how this XML shape (and the sibling
+ * `GeoExtension`/`Construction` elements) was read off a real file rather than guessed. Only
+ * `Part::GeomLineSegment` is supported (straight-edge-only sketches — see
+ * docs/implementation-strategy.md).
+ */
+function renderGeometryList(segments: readonly SketchLineSegment[], indent: string): string {
+  if (segments.length === 0) {
+    return `${indent}<GeometryList count="0">\n${indent}</GeometryList>`;
+  }
+  const items = segments
+    .map((segment, i) => {
+      const id = i + 1;
+      return (
+        `${indent}  <Geometry type="Part::GeomLineSegment" id="${id}" migrated="1">\n` +
+        `${indent}    <GeoExtensions count="1">\n` +
+        `${indent}      <GeoExtension type="Sketcher::SketchGeometryExtension" id="${id}" ` +
+        `internalGeometryType="0" geometryModeFlags="00000000000000000000000000000000"/>\n` +
+        `${indent}    </GeoExtensions>\n` +
+        `${indent}    <LineSegment StartX="${formatDocFloat(segment.start.x)}" StartY="${formatDocFloat(segment.start.y)}" StartZ="${formatDocFloat(0)}" ` +
+        `EndX="${formatDocFloat(segment.end.x)}" EndY="${formatDocFloat(segment.end.y)}" EndZ="${formatDocFloat(0)}"/>\n` +
+        `${indent}    <Construction value="0"/>\n` +
+        `${indent}  </Geometry>`
+      );
+    })
+    .join('\n');
+  return `${indent}<GeometryList count="${segments.length}">\n${items}\n${indent}</GeometryList>`;
+}
+
+/** Renders a `Sketcher::SketchObject`'s `Constraints` property. See `SketchConstraint`'s doc
+ * comment (src/sketch/types.ts) — only constraint kinds confirmed against a real file are
+ * supported, each mapped to the exact numeric `Type` code observed there. */
+function renderConstraintList(constraints: readonly SketchConstraint[], indent: string): string {
+  if (constraints.length === 0) {
+    return `${indent}<ConstraintList count="0">\n${indent}</ConstraintList>`;
+  }
+  const items = constraints.map((c) => renderConstraint(c, `${indent}  `)).join('\n');
+  return `${indent}<ConstraintList count="${constraints.length}">\n${items}\n${indent}</ConstraintList>`;
+}
+
+const UNUSED_REF: SketchPointRef = { geometry: -2000, pos: 0 };
+
+function renderConstraint(constraint: SketchConstraint, indent: string): string {
+  const base = (
+    type: number,
+    value: number,
+    first: SketchPointRef,
+    second: SketchPointRef,
+  ): string =>
+    `${indent}<Constrain Name="" Type="${type}" Value="${formatDocFloat(value)}" ` +
+    `First="${first.geometry}" FirstPos="${first.pos}" Second="${second.geometry}" SecondPos="${second.pos}" ` +
+    `Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" ` +
+    `IsDriving="1" IsInVirtualSpace="0" IsActive="1" />`;
+
+  switch (constraint.kind) {
+    case 'Coincident':
+      return base(1, 0, constraint.first, constraint.second);
+    case 'Horizontal':
+      return base(2, 0, { geometry: constraint.geometry, pos: 0 }, UNUSED_REF);
+    case 'Vertical':
+      return base(3, 0, { geometry: constraint.geometry, pos: 0 }, UNUSED_REF);
+    case 'Distance':
+      return base(7, constraint.value, constraint.first, constraint.second);
+  }
 }

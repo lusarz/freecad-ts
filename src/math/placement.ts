@@ -1,4 +1,4 @@
-import { IDENTITY_QUATERNION, type Quaternion } from './quaternion.js';
+import { IDENTITY_QUATERNION, rotateVectorTuple, type Quaternion } from './quaternion.js';
 import { ORIGIN, type Vector3 } from './vector3.js';
 
 /**
@@ -36,4 +36,28 @@ export function axisAngle(q: Quaternion): { angle: number; axis: Vector3 } {
     angle,
     axis: { x: q.x / sinHalf, y: q.y / sinHalf, z: q.z / sinHalf },
   };
+}
+
+/**
+ * Transforms a point from a placement's local frame into the frame it's placed in
+ * (`rotate(point) + position`). Used to "bake in" a placement directly into geometry — e.g. a
+ * `PartDesign::Pad` extrudes its sketch's local 2D points into body-space 3D points this way,
+ * since (unlike a top-level `Part::Feature`'s BRep `Locations` entry — see
+ * docs/geometry-and-brep.md) a Pad's own `Placement` property is always identity, so the
+ * sketch plane's placement has nowhere else to go but directly into the extruded solid's
+ * coordinates.
+ */
+export function transformPoint(placement: Placement, point: Vector3): Vector3 {
+  const [x, y, z] = rotateVectorTuple(placement.rotation, [point.x, point.y, point.z]);
+  return {
+    x: x + placement.position.x,
+    y: y + placement.position.y,
+    z: z + placement.position.z,
+  };
+}
+
+/** Rotates a direction vector by a placement's rotation only (no translation). */
+export function transformDirection(placement: Placement, direction: Vector3): Vector3 {
+  const [x, y, z] = rotateVectorTuple(placement.rotation, [direction.x, direction.y, direction.z]);
+  return { x, y, z };
 }

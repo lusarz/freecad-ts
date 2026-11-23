@@ -1,3 +1,6 @@
+import { quaternionToRotationMatrix } from '../math/quaternion.js';
+import type { Placement } from '../math/placement.js';
+
 /**
  * Number formatting for OCCT's ASCII BRep format.
  *
@@ -25,4 +28,22 @@ function fixed(value: number, decimals: number): string {
   // reader doesn't care either way; there's no behavior to preserve by keeping it.
   const normalized = value === 0 ? 0 : value;
   return normalized.toFixed(decimals);
+}
+
+/**
+ * Renders a single `Locations` *entry* (a 3x4 affine matrix, row-major: rotation columns +
+ * translation) from a `Placement` — the "`Locations 1`" header line is NOT included, just the
+ * `1\n<row>\n<row>\n<row>\n` body, so callers can prefix it with whatever `Locations <count>`
+ * header they need. Shared between `box.ts` and `wire.ts`, which both apply a `Placement` this
+ * way rather than baking it into geometry — see docs/geometry-and-brep.md.
+ */
+export function formatLocationEntry(placement: Placement): string {
+  const r = quaternionToRotationMatrix(placement.rotation);
+  const { x: tx, y: ty, z: tz } = placement.position;
+  const rows = [
+    [...r[0], tx],
+    [...r[1], ty],
+    [...r[2], tz],
+  ];
+  return `1\n${rows.map((row) => `${row.map(real15).join(' ')} \n`).join('')}`;
 }

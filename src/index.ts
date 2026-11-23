@@ -1,16 +1,25 @@
 /**
  * freecad-ts — a TypeScript library for writing .FCStd files that FreeCAD can open natively.
  *
- * See docs/implementation-strategy.md for the overall plan. Current scope: a single object type
- * (`Part::Box`) with no `GuiDocument.xml`/view-state support yet — see FreeCADDocument's doc
- * comment for exactly what's covered.
+ * See docs/implementation-strategy.md for the overall plan. Current scope: `Part::Box`, and a
+ * `PartDesign::Body` with one sketch (straight edges only) + one `pad()` — no `GuiDocument.xml`/
+ * view-state support yet. See `FreeCADDocument`/`Body`/`Sketch`'s own doc comments for exactly
+ * what's covered and what isn't (e.g. chaining multiple pads onto one Body).
  */
 
 export { FreeCADDocument } from './document/document.js';
-export type { AddBoxOptions, FreeCADDocumentOptions } from './document/document.js';
+export type { AddBodyOptions, AddBoxOptions, FreeCADDocumentOptions } from './document/document.js';
+export { Body, Sketch } from './document/body.js';
+export type { NewSketchOptions, PadOptions } from './document/body.js';
+export type { StandardPlaneName } from './document/origin.js';
 export { saveFCStd } from './save.js';
 
 export { buildBoxBrep } from './brep/box.js';
+export { buildPrismBrep } from './brep/prism.js';
+export { buildWireBrep } from './brep/wire.js';
+
+export type { SketchConstraint, SketchLineSegment, SketchPointRef } from './sketch/types.js';
+export { SKETCH_ORIGIN_REF } from './sketch/types.js';
 
 export { IDENTITY_PLACEMENT, axisAngle, type Placement } from './math/placement.js';
 export {
@@ -20,3 +29,4 @@ export {
   type RotationMatrix3,
 } from './math/quaternion.js';
 export { ORIGIN, type Vector3 } from './math/vector3.js';
+export type { Vector2 } from './math/vector2.js';

@@ -12,3 +12,23 @@ export interface FreeCADObject {
    * attribute already baked into the corresponding `Part::PropertyPartShape` property value. */
   readonly shapeFiles: readonly { readonly filename: string; readonly content: string }[];
 }
+
+/**
+ * Wraps a document object so it can be rendered lazily, at `FreeCADDocument.toFiles()` time,
+ * rather than eagerly when added. Most object types (`Part::Box`, a `Sketch`, a `Pad`) don't
+ * change after creation, so their builder is just `{ name, render: () => theAlreadyBuiltObject }`
+ * — but `PartDesign::Body`'s own object record (its `Group`/`Tip` properties) keeps changing as
+ * sketches/pads are added to it, so `Body` implements `render()` by reading its current live
+ * state instead.
+ */
+export interface ObjectBuilder {
+  readonly name: string;
+  render(): FreeCADObject;
+}
+
+/** Internal hook `Body`/`Sketch` use to register new objects and allocate document-unique names,
+ * without needing full access to `FreeCADDocument` itself. Not exported from the package. */
+export interface DocumentContext {
+  allocateName(requested: string | undefined, prefix: string): string;
+  registerObject(builder: ObjectBuilder): void;
+}

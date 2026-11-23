@@ -136,6 +136,90 @@ topology is fixed and small (34 TShape records) — it is not a strategy that sc
 primitives' topology without doing the same real-file legwork again, let alone to booleans/NURBS,
 which is the actual argument for delegating to OCCT below.
 
+## Generalizing beyond templating: `prism.ts` and `wire.ts` (for `Sketch`/`PartDesign::Pad`)
+
+`box-template.ts` only works because there's exactly one box-shaped real file to template from.
+Supporting a FreeCAD-like **sketch → pad** workflow (`src/document/body.ts`'s `Body`/`Sketch`)
+needed a *general* N-sided straight-edge prism, which no single real file can template (every
+real sketch profile is a different N). `src/brep/prism.ts` instead derives the same record
+grammar from first principles — same `Ve`/`Ed`/`Wi`/`Fa`/`Sh`/`So` records, same
+end(`-`)/start(`+`) vertex-reference convention, same backward-counting `TShapes` index scheme —
+all of which *were* learned from real files (`box-template.ts`, plus reading `Pad.Shape.brp` and
+`Sketch.Shape.brp` out of `docs/samples/Test.FCStd` directly), just generalized to arbitrary N
+instead of hardcoded at 4. It deliberately picks a simpler orientation convention than real
+FreeCAD output (every face's stored normal is genuinely outward, no shell-level sign compensation
+— see `prism.ts`'s doc comment) since there's no real file to match byte-for-byte here; instead
+`tests/brep/prism.test.ts` verifies correctness numerically (right-handed per-face basis, outward
+normals via centroid comparison, exact vertex placement, and the record-count identity
+`TShapes = 7n + 6` — confirmed against the real box's `n=4` case: `7*4+6=34`, matching
+`box-template.ts` exactly).
+
+Two further findings came out of reading `Sketch.Shape.brp` and `Pad.Shape.brp` for real:
+
+- **A `Sketcher::SketchObject`'s `Shape` is a loose `Wire`** — no `Face`, no `Surface` at all
+  (`Surfaces 0`, `Curve2ds 0` in a real file). A sketch is just its curve/vertex geometry; it's
+  the *consumer* (a `Pad`) that interprets a closed loop as a profile and builds a face/solid from
+  it. `src/brep/wire.ts` mirrors this exactly — see its own doc comment.
+- **`PartDesign::Pad` cannot use the `Locations`-entry shortcut `box.ts`/`wire.ts` use.** Box's
+  `Placement` *property* always equals its BRep's `Locations` translation — that's how a
+  top-level `Part::Feature` carries its placement. But a `Pad`'s own `Placement` property is
+  always identity (confirmed in a real file) regardless of which plane its sketch is attached to
+  — a `PartDesign` feature's geometry is expressed directly in body-space, with nowhere else for
+  the sketch plane's rotation to go. So `Body.pad()` (`src/document/body.ts`) bakes the sketch
+  plane's placement directly into each vertex before calling `buildPrismBrep` (via
+  `transformPoint`/`transformDirection` in `src/math/placement.ts`), rather than deferring to a
+  `Locations` entry. Verified for a non-trivial case in `tests/document-body.test.ts`: a rectangle
+  sketched on `XZ_Plane` (a 90° rotation) and padded lands at the correct rotated 3D coordinates.
+
+## Sketcher geometry and constraints — real format, grounded by example
+
+`Sketcher::SketchObject`'s `Geometry` (`Part::PropertyGeometryList`) and `Constraints`
+(`Sketcher::PropertyConstraintList`) properties were read directly off a real sketch in
+`docs/samples/Test.FCStd` (a 10×10 square, fully constrained) rather than guessed:
+
+```xml
+<Geometry type="Part::GeomLineSegment" id="1" migrated="1">
+  <GeoExtensions count="1">
+    <GeoExtension type="Sketcher::SketchGeometryExtension" id="1" internalGeometryType="0"
+                  geometryModeFlags="00000000000000000000000000000000"/>
+  </GeoExtensions>
+  <LineSegment StartX="-10.0" StartY="10.0" StartZ="0.0" EndX="0.0" EndY="10.0" EndZ="0.0"/>
+  <Construction value="0"/>
+</Geometry>
+```
+```xml
+<Constrain Name="" Type="1" Value="0.0" First="0" FirstPos="2" Second="1" SecondPos="1"
+           Third="-2000" ThirdPos="0" LabelDistance="10.0" LabelPosition="0.0"
+           IsDriving="1" IsInVirtualSpace="0" IsActive="1" />
+```
+
+Key findings, all confirmed against that real sketch's actual constraint set (a square: 4 lines,
+closed loop, pinned to the origin, made square via an `Equal` constraint plus one `Distance`):
+
+- Constraints reference geometry by **0-based position in the `Geometry` list**, *not* the
+  cosmetic `id` attribute on each `<Geometry>` element (which just happened to equal
+  position+1 in this unedited example — don't rely on that holding in general).
+- `FirstPos`/`SecondPos` follow FreeCAD's own convention: `0` = the whole edge (no specific
+  point), `1` = start point, `2` = end point. An unused `Second`/`SecondPos` is written as the
+  literal sentinel `-2000`/`0` (`GeoUndef`), never omitted.
+- Every sketch has two built-in negative-index reference geometries — `-1` is its own H-axis
+  (through the origin), `-2` its V-axis — confirmed from the real sketch's `ExternalGeo` property.
+  Constraining a point `Coincident` to `{geometry: -1, pos: 1}` (that axis's start point) pins it
+  to the sketch's local origin — this is exactly how FreeCAD's own "pin to origin" works, and
+  `SKETCH_ORIGIN_REF` (`src/sketch/types.ts`) is that exact reference.
+- Numeric `Type` codes actually observed: `Coincident`=1, `Horizontal`=2, `Vertical`=3,
+  `Distance`=7, `Equal`=12. **Only codes seen in a real file are used** (`src/sketch/types.ts`'s
+  `SketchConstraint` union is deliberately limited to `Coincident`/`Horizontal`/`Vertical`/
+  `Distance` — `Equal` wasn't needed once `addRectangle` uses two independent `Distance`
+  constraints for width/height instead of the real sketch's square-specific `Equal`+single
+  `Distance`, so it's not implemented, not because the code is unknown).
+
+See `docs/implementation-strategy.md`'s scoping note on what "real constraints" means in this
+library: constraints are emitted *together with* already-consistent geometry (computed directly,
+not via a numeric solver) — not derived *from* an independent constraint specification the way
+FreeCAD's own PlaneGCS solver works. A full standalone 2D constraint solver remains unimplemented
+and would be a separate project.
+
 ## The real strategic choice: write a BRep serializer, or use a real OCCT kernel?
 
 Two paths:

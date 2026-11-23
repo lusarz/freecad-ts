@@ -4,10 +4,13 @@ A TypeScript library for writing `.FCStd` files that [FreeCAD](https://www.freec
 natively — not just a neutral-format exporter (STEP/IGES), but a writer of FreeCAD's own
 zip+XML project format.
 
-**Status**: early. `Part::Box` works end to end — its BRep geometry is verified byte-for-byte
-against real FreeCAD output (see `tests/brep/box.test.ts`) — but no other object type exists yet,
-there's no `GuiDocument.xml`/view-state support, and nobody has yet opened a file this library
-wrote in an actual FreeCAD (no local install was available during development — see
+**Status**: early. `Part::Box` works end to end, and so does a FreeCAD-like sketch-then-pad
+workflow (straight-edge profiles, one sketch + one pad per body) — both have geometry verified
+against real FreeCAD output, byte-for-byte where a real file exists to check against
+(`Part::Box`) and numerically where it doesn't (the general prism/wire writers the sketch/pad
+workflow needs). No other object type exists yet, there's no `GuiDocument.xml`/view-state
+support, and nobody has yet opened a file this library wrote in an actual FreeCAD (no local
+install was available during development — see
 [`docs/implementation-strategy.md`](./docs/implementation-strategy.md)'s "Open risks" and "Phase
 0"). Treat that as the next thing to do before relying on this for anything real.
 
@@ -15,7 +18,16 @@ wrote in an actual FreeCAD (no local install was available during development �
 import { FreeCADDocument, saveFCStd } from 'freecad-ts';
 
 const doc = new FreeCADDocument({ label: 'My Part' });
+
+// Part::Box, directly:
 doc.addBox({ length: 10, width: 20, height: 30 });
+
+// ...or build a Body the way you would in FreeCAD: sketch, then pad.
+const body = doc.addBody();
+const sketch = body.newSketch('XY_Plane');
+sketch.addRectangle(0, 0, 40, 20);
+body.pad(sketch, { length: 10 });
+
 await saveFCStd(doc, 'my-part.FCStd');
 ```
 

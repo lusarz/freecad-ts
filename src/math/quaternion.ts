@@ -39,3 +39,16 @@ export function quaternionToRotationMatrix(q: Quaternion): RotationMatrix3 {
     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
   ];
 }
+
+/** Rotates a 3D vector `[x,y,z]` (given as a tuple) by a quaternion's rotation. */
+export function rotateVectorTuple(
+  q: Quaternion,
+  v: readonly [number, number, number],
+): readonly [number, number, number] {
+  const r = quaternionToRotationMatrix(q);
+  return [
+    r[0][0] * v[0] + r[0][1] * v[1] + r[0][2] * v[2],
+    r[1][0] * v[0] + r[1][1] * v[1] + r[1][2] * v[2],
+    r[2][0] * v[0] + r[2][1] * v[1] + r[2][2] * v[2],
+  ];
+}

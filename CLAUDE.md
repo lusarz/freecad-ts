@@ -6,14 +6,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `freecad-ts` is a TypeScript library for writing `.FCStd` files that FreeCAD can open natively —
 i.e. generating FreeCAD's own zip+XML project format directly, not exporting through a neutral
-format like STEP. **Current scope: `Part::Box` only** (`FreeCADDocument.addBox()`) — its BRep
-geometry is verified byte-for-byte against real FreeCAD output (`tests/brep/box.test.ts`), but no
-other object type, no `GuiDocument.xml`, and — importantly — nobody has yet opened a
-library-written file in an actual FreeCAD (see `docs/implementation-strategy.md`'s "Open risks").
-Read `docs/README.md` and `docs/implementation-strategy.md` ("Implementation status") before
-writing more library code; the `docs/` research contains load-bearing findings (e.g. FreeCAD does
-not recompute geometry on file open, and a `Placement` is applied via a single shared BRep
-`Location` rather than baked into geometry) that should drive the design, not be rediscovered.
+format like STEP. **Current scope**: `FreeCADDocument.addBox()` (`Part::Box`), and a FreeCAD-like
+sketch-then-pad workflow — `addBody()` → `body.newSketch(planeName)` → `sketch.addRectangle(...)`
+→ `body.pad(sketch, { length })` — straight-edge profiles only, one sketch + one pad per Body. All
+of it is tested, including geometry verified against real FreeCAD output where a real file exists
+to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and numerically where it
+doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,
+`wire.test.ts`). **Still missing**: any other object type, `GuiDocument.xml`, chaining a second
+feature onto one Body — and, importantly, **nobody has yet opened a library-written file in an
+actual FreeCAD** (see `docs/implementation-strategy.md`'s "Open risks"). Read `docs/README.md`
+and `docs/implementation-strategy.md` ("Implementation status") before writing more library code;
+the `docs/` research contains load-bearing findings (FreeCAD does not recompute geometry on file
+open; a top-level object's `Placement` is applied via a single shared BRep `Location` rather than
+baked into geometry, but a `PartDesign::Pad`'s _isn't_ — it bakes its sketch plane's placement
+directly into geometry instead, since a Pad's own `Placement` property is always identity) that
+should drive the design, not be rediscovered.
 
 ## Commands
 
@@ -27,8 +34,8 @@ npm run format:check
 npm run build        # tsc -p tsconfig.build.json -> dist/ (ESM + .d.ts, excludes tests)
 ```
 
-Run a single test file: `npx vitest run tests/brep/box.test.ts`. Run tests matching a name:
-`npx vitest run -t "pattern"`.
+Run a single test file: `npx vitest run tests/brep/box.test.ts` (or any other file under
+`tests/`). Run tests matching a name: `npx vitest run -t "pattern"`.
 
 ## Architecture
 
@@ -36,10 +43,16 @@ The format research (`docs/`) frames this as two distinct problems, and the sour
 them separate:
 
 1. **The FreeCAD document container** (`Document.xml`, the zip itself, the property/object XML
-   serialization model) — `src/document/` (the `FreeCADDocument` public class in `document.ts`,
-   the `Document.xml` renderer in `xml-writer.ts`, shared types in `types.ts`), `src/xml/`
-   (`property.ts` renders each supported `PropertyValue` variant to its exact XML shape,
-   `escape.ts` for attribute escaping), `src/container/zip.ts` (zip assembly via `fflate`). This is
+   serialization model) — `src/document/` (`FreeCADDocument` in `document.ts` is the public entry
+   point; `Body`/`Sketch` in `body.ts` implement the sketch-then-pad workflow; `origin.ts` has the
+   fixed `App::Origin`/datum-plane placements and builds those objects; the `Document.xml`
+   renderer is `xml-writer.ts`; shared types — including the `ObjectBuilder`/`DocumentContext`
+   pattern that lets `Body` defer rendering its own object until `Group`/`Tip` are final, after
+   sketches/pads are added to it — are in `types.ts`), `src/xml/` (`property.ts` renders each
+   supported `PropertyValue` variant, including the sketch-specific `GeometryList`/
+   `ConstraintList` ones, to its exact XML shape; `escape.ts` for attribute escaping),
+   `src/sketch/types.ts` (the `SketchLineSegment`/`SketchConstraint`/`SketchPointRef` types
+   `Sketch` and `property.ts` share), `src/container/zip.ts` (zip assembly via `fflate`). This is
    the part genuinely owned by this library. `docs/document-xml-schema.md` and
    `docs/property-serialization.md` document the exact XML shape for every property type and
    object structure, sourced from reading FreeCAD's own C++ directly — treat them as close to
@@ -47,22 +60,33 @@ them separate:
    a real sample file) rather than guessing its shape. `GuiDocument.xml` isn't implemented at all
    yet (Phase 3 — see `docs/implementation-strategy.md`); FreeCAD builds default view providers
    for every object when it's absent, so this isn't currently needed for a file to open.
-2. **Geometry** (the `.brp` BRep file every shape-bearing object needs) — `src/brep/` (`box.ts`
-   generates a `Part::Box`'s BRep text; `box-template.ts` holds the real-FreeCAD-file-derived
-   template it fills in — see its doc comment and `docs/geometry-and-brep.md` before touching
-   either; `format.ts` has the two numeric-precision formatters BRep text needs) and `src/math/`
-   (`Vector3`/`Quaternion`/`Placement`, including the quaternion→rotation-matrix conversion BRep
-   `Locations` entries need). `docs/geometry-and-brep.md` establishes, by tracing FreeCAD's actual
-   restore path in `src/App/Document.cpp` (the FreeCAD source, not this repo), that **FreeCAD never
-   recomputes a shape on file load** — so a correct `.brp` file must be written for every
-   `Part::PropertyPartShape` property at save time. Only `Part::Box` is implemented; adding another
+2. **Geometry** (the `.brp` BRep file every shape-bearing object needs) — `src/brep/`: `box.ts`
+   (a `Part::Box`'s BRep, filling in `box-template.ts`'s real-FreeCAD-file-derived template —
+   read its doc comment and `docs/geometry-and-brep.md` before touching either), `prism.ts` (the
+   general N-sided right-prism writer `Body.pad()` uses — derived from first principles, _not_
+   templated, since no single real file covers an arbitrary N; verified numerically instead, see
+   its own doc comment and `tests/brep/prism.test.ts`), `wire.ts` (a sketch's loose-`Wire` shape —
+   `Sketch.render()` uses this, not `prism.ts`), `format.ts` (the two numeric-precision
+   formatters BRep text needs, plus the shared `Locations`-entry writer `box.ts`/`wire.ts` both
+   use). `src/math/` has `Vector3`/`Vector2`/`Quaternion`/`Placement`, including the
+   quaternion→rotation-matrix conversion and the `transformPoint`/`transformDirection` helpers
+   that bake a placement directly into geometry (what `Body.pad()` needs — see below).
+   `docs/geometry-and-brep.md` establishes, by tracing FreeCAD's actual restore path in
+   `src/App/Document.cpp` (the FreeCAD source, not this repo), that **FreeCAD never recomputes a
+   shape on file load** — so a correct `.brp` file must be written for every
+   `Part::PropertyPartShape` property at save time. **Box vs. Pad apply `Placement` differently**:
+   `box.ts` keeps geometry local and defers to a `Locations` entry (matching a real file); `Pad`'s
+   own `Placement` property is always identity, so `Body.pad()` bakes the sketch plane's rotation
+   straight into the extruded solid's coordinates instead — see `geometry-and-brep.md`'s
+   "Generalizing beyond templating" section, this is easy to get backwards. Adding another
    analytic primitive (`Part::Cylinder`/`Sphere`/`Cone`) means repeating `box-template.ts`'s
-   approach (template a real FreeCAD-written file for that type, verify the round-trip, test
-   against a second independent real sample) — do not hand-derive BRep topology from the format
-   spec from scratch, the orientation-sign bookkeeping is exactly where that goes wrong silently.
-   Beyond simple primitives (booleans, fillets, sketches, NURBS), the recommended approach (see
-   `docs/implementation-strategy.md`) is to delegate to a WASM OpenCascade binding
-   (`opencascade.js` / `occt-wasm` / `libcascade`) rather than extending the hand-rolled approach.
+   approach (template a real FreeCAD-written file for that type) — do not hand-derive _that_
+   topology from the format spec from scratch, the orientation-sign bookkeeping is where it goes
+   wrong silently; `prism.ts` is the exception precisely because no real file could substitute for
+   deriving the general N-sided case directly. Beyond straight-edge prisms (circles/arcs, booleans,
+   fillets, NURBS), the recommended approach (see `docs/implementation-strategy.md`) is to
+   delegate to a WASM OpenCascade binding (`opencascade.js` / `occt-wasm` / `libcascade`) rather
+   than extending the hand-rolled approach further.
 
 `docs/implementation-strategy.md`'s "Implementation status" section is the source of truth for
 what's actually done vs. planned — check it (and "Open risks" below it) before assuming something

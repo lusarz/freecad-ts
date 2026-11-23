@@ -3,7 +3,9 @@ import { buildBoxBrep } from '../brep/box.js';
 import { buildFCStdArchive } from '../container/zip.js';
 import { IDENTITY_PLACEMENT, type Placement } from '../math/placement.js';
 import type { PropertyField } from '../xml/property.js';
-import type { FreeCADObject } from './types.js';
+import { Body } from './body.js';
+import { buildOriginObjects, type OriginNames } from './origin.js';
+import type { DocumentContext, ObjectBuilder } from './types.js';
 import { renderDocumentXml, type DocumentMetadata } from './xml-writer.js';
 
 export interface FreeCADDocumentOptions {
@@ -32,10 +34,16 @@ export interface AddBoxOptions {
  * document order (fine as long as objects are added in a valid order, which is trivially true
  * while `Part::Box` is the only supported type, since it has no cross-object references).
  */
+export interface AddBodyOptions {
+  readonly name?: string;
+  readonly label?: string;
+}
+
 export class FreeCADDocument {
-  private readonly objects: FreeCADObject[] = [];
+  private readonly objectBuilders: ObjectBuilder[] = [];
   private readonly usedNames = new Set<string>();
   private readonly metadata: DocumentMetadata;
+  private readonly context: DocumentContext;
 
   constructor(options: FreeCADDocumentOptions = {}) {
     this.metadata = {
@@ -43,6 +51,10 @@ export class FreeCADDocument {
       uid: randomUUID(),
       createdBy: options.createdBy ?? '',
       creationDate: new Date().toISOString(),
+    };
+    this.context = {
+      allocateName: (requested, prefix) => this.allocateName(requested, prefix),
+      registerObject: (builder) => this.objectBuilders.push(builder),
     };
   }
 
@@ -63,20 +75,48 @@ export class FreeCADDocument {
       { name: 'Visibility', value: { kind: 'App::PropertyBool', value: true } },
     ];
 
-    this.objects.push({
-      type: 'Part::Box',
+    this.objectBuilders.push({
       name,
-      properties,
-      shapeFiles: [{ filename: shapeFilename, content: brep }],
+      render: () => ({
+        type: 'Part::Box',
+        name,
+        properties,
+        shapeFiles: [{ filename: shapeFilename, content: brep }],
+      }),
     });
     return name;
   }
 
+  /**
+   * Adds a `PartDesign::Body` — and, mirroring what FreeCAD itself does when you create one, its
+   * `App::Origin` and the 6 standard datum sub-objects (3 axes + 3 planes) a `Sketch` can attach
+   * to. Returns a `Body` handle: call `.newSketch(planeName)` on it to start a sketch, then
+   * `.pad(sketch, { length })` to extrude it — see `Body`'s own doc comment for current scope
+   * (one sketch + one pad per body, straight-edge profiles only).
+   */
+  addBody(options: AddBodyOptions = {}): Body {
+    const name = this.allocateName(options.name, 'Body');
+    const originNames: OriginNames = {
+      origin: this.allocateName(undefined, 'Origin'),
+      X_Axis: this.allocateName(undefined, 'X_Axis'),
+      Y_Axis: this.allocateName(undefined, 'Y_Axis'),
+      Z_Axis: this.allocateName(undefined, 'Z_Axis'),
+      XY_Plane: this.allocateName(undefined, 'XY_Plane'),
+      XZ_Plane: this.allocateName(undefined, 'XZ_Plane'),
+      YZ_Plane: this.allocateName(undefined, 'YZ_Plane'),
+    };
+    for (const originObject of buildOriginObjects(originNames)) {
+      this.objectBuilders.push({ name: originObject.name, render: () => originObject });
+    }
+    return new Body(this.context, name, originNames, options.label ?? name);
+  }
+
   /** Renders every file this document needs: `Document.xml` plus one `.brp` per shape property. */
   toFiles(): Map<string, string> {
+    const objects = this.objectBuilders.map((builder) => builder.render());
     const files = new Map<string, string>();
-    files.set('Document.xml', renderDocumentXml(this.metadata, this.objects));
-    for (const obj of this.objects) {
+    files.set('Document.xml', renderDocumentXml(this.metadata, objects));
+    for (const obj of objects) {
       for (const shapeFile of obj.shapeFiles) {
         files.set(shapeFile.filename, shapeFile.content);
       }

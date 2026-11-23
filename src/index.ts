@@ -11,6 +11,7 @@ export { FreeCADDocument } from './document/document.js';
 export type { AddBodyOptions, AddBoxOptions, FreeCADDocumentOptions } from './document/document.js';
 export { Body, Sketch } from './document/body.js';
 export type { NewSketchOptions, PadOptions } from './document/body.js';
+export { StandardPlane } from './document/origin.js';
 export type { StandardPlaneName } from './document/origin.js';
 export { saveFCStd } from './save.js';
 

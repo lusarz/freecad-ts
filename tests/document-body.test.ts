@@ -1,6 +1,7 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { FreeCADDocument } from '../src/document/document.js';
+import { StandardPlane } from '../src/document/origin.js';
 
 describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
   it('builds a Body with its Origin/planes, a rectangular sketch, and a pad', () => {
@@ -47,10 +48,10 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
     }
   });
 
-  it('extrudes correctly for a sketch on a rotated plane (XZ_Plane)', () => {
+  it('extrudes correctly for a sketch on a rotated plane (XZ_Plane, via StandardPlane.XZ)', () => {
     const doc = new FreeCADDocument();
     const body = doc.addBody();
-    const sketch = body.newSketch('XZ_Plane');
+    const sketch = body.newSketch(StandardPlane.XZ);
     sketch.addRectangle(0, 0, 5, 3);
     const padName = body.pad(sketch, { length: 2 });
 
@@ -101,5 +102,18 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
     const xml = doc.toFiles().get('Document.xml')!;
     expect(xml).toContain('name="Origin001"');
     expect(xml).toContain('name="XY_Plane001"');
+  });
+
+  it('StandardPlane.XY/XZ/YZ are just the plain plane-name strings', () => {
+    expect(StandardPlane.XY).toBe('XY_Plane');
+    expect(StandardPlane.XZ).toBe('XZ_Plane');
+    expect(StandardPlane.YZ).toBe('YZ_Plane');
+
+    // Interchangeable with the bare string at a call site.
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const sketch = body.newSketch(StandardPlane.YZ);
+    sketch.addRectangle(0, 0, 1, 1);
+    expect(sketch.placement).toEqual(body.newSketch('YZ_Plane').placement);
   });
 });

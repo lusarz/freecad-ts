@@ -5,8 +5,23 @@ import type { FreeCADObject } from './types.js';
 /**
  * The name of one of a `PartDesign::Body`'s three standard datum planes — the planes every
  * Body auto-creates (via its `App::Origin`) and that a `Sketcher::SketchObject` can attach to.
+ * Accepts either the bare string (`'XY_Plane'`) or `StandardPlane.XY` — they're the same value.
  */
 export type StandardPlaneName = 'XY_Plane' | 'XZ_Plane' | 'YZ_Plane';
+
+/**
+ * Namespaced references to the three standard datum plane names, for callers who'd rather write
+ * `StandardPlane.XY` than the bare string `'XY_Plane'`. Either works — `body.newSketch()` takes
+ * a plain `StandardPlaneName`, and `StandardPlane.XY` *is* the string `'XY_Plane'` — this is just
+ * the enum-like ergonomics without an actual TypeScript `enum`'s runtime cost (and
+ * `isolatedModules`, already on in tsconfig.json, disallows the zero-cost `const enum`
+ * alternative anyway).
+ */
+export const StandardPlane = {
+  XY: 'XY_Plane',
+  XZ: 'XZ_Plane',
+  YZ: 'YZ_Plane',
+} as const satisfies Record<string, StandardPlaneName>;
 
 type StandardAxisName = 'X_Axis' | 'Y_Axis' | 'Z_Axis';
 

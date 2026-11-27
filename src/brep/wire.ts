@@ -23,16 +23,27 @@ export function buildWireBrep(points: readonly Vector3[], placement: Placement):
  * into a `Compound` — what a real FreeCAD 1.1.4 sketch with two loops stores (`Co` record, flags
  * `1100000`, written after the wires). A single loop is written as a bare wire, exactly as
  * `buildWireBrep` does.
+ *
+ * A loop is either a closed polygon (points, as for `buildWireBrep`) or a full circle in the
+ * sketch's XY plane (`center`, `radius`): one closed circle edge (curve type 2, axis +Z, x +X,
+ * from and to one vertex at angle 0) in its own wire, as in a real FreeCAD 1.1.4 sketch circle.
  */
 export function buildWiresBrep(
-  loops: readonly (readonly Vector3[])[],
+  loops: readonly (readonly Vector3[] | { readonly center: Vector3; readonly radius: number })[],
   placement: Placement,
 ): string {
   if (loops.length === 0) {
     throw new RangeError('A sketch shape needs at least one loop');
   }
   const builder = new WireBuilder();
-  const wireIds = loops.map((points) => {
+  const wireIds = loops.map((loop) => {
+    if ('radius' in loop) {
+      const { center, radius } = loop;
+      if (!(radius > 0)) throw new RangeError(`A circle needs a positive radius (got ${radius})`);
+      const vertex = builder.addVertex({ x: center.x + radius, y: center.y, z: center.z });
+      return builder.addWire([builder.addCircleEdge(center, radius, vertex)]);
+    }
+    const points = loop;
     const n = points.length;
     if (n < 2) {
       throw new RangeError(`A wire needs at least 2 points (got ${n})`);
@@ -54,8 +65,8 @@ export function buildWiresBrep(
   return builder.render(root, placement);
 }
 
-/** Minimal version of `PlanarBrepBuilder` (see `polyhedron.ts`) for loose wires: no surfaces, no
- * pcurves, just vertices + 3D-line edges + closed wires (+ a compound when there are several). */
+/** Minimal version of `solid.ts`'s builder for loose wires: no surfaces, no pcurves, just
+ * vertices + line/circle edges + closed wires (+ a compound when there are several). */
 class WireBuilder {
   private readonly curves: string[] = [];
   private readonly tshapes = new TShapeTable();
@@ -64,6 +75,19 @@ class WireBuilder {
     return this.tshapes.add(
       () =>
         `Ve\n0.000000100000000\n${real15(point.x)} ${real15(point.y)} ${real15(point.z)}\n0 0\n\n0101101\n*`,
+    );
+  }
+
+  addCircleEdge(center: Vector3, radius: number, vertex: number): number {
+    const c = `${real15(center.x)} ${real15(center.y)} ${real15(center.z)}`;
+    this.curves.push(
+      `2 ${c} ${real15(0)} ${real15(0)} ${real15(1)} ${real15(1)} ${real15(0)} ${real15(0)} ${real15(0)} ${real15(1)} ${real15(0)} ${real15(radius)}`,
+    );
+    const curveIndex = this.curves.length;
+    return this.tshapes.add(
+      (ref) =>
+        `Ed\n ${real15(1e-7)} 1 1 0\n1  ${curveIndex} 0 ${real15(0)} ${real15(2 * Math.PI)}\n0\n\n0101100\n` +
+        `+${ref(vertex)} 0 -${ref(vertex)} 0 *`,
     );
   }
 

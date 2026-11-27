@@ -2,8 +2,8 @@
  * freecad-ts — a TypeScript library for writing .FCStd files that FreeCAD can open natively.
  *
  * See docs/implementation-strategy.md for the overall plan. Current scope: `Part::Box`, and a
- * `PartDesign::Body` with one `pad()` followed by `pocket()`s along its axis (straight-edge
- * sketches only) — no `GuiDocument.xml`/view-state support yet. See `FreeCADDocument`/`Body`/
+ * `PartDesign::Body` with one `pad()` followed by `pocket()`s along its axis (sketches of
+ * straight edges and full circles) — no `GuiDocument.xml`/view-state support yet. See `FreeCADDocument`/`Body`/
  * `Sketch`'s own doc comments for exactly what's covered and what isn't.
  */
 
@@ -19,7 +19,13 @@ export { buildBoxBrep } from './brep/box.js';
 export { buildPrismBrep } from './brep/prism.js';
 export { buildWireBrep } from './brep/wire.js';
 
-export type { SketchConstraint, SketchLineSegment, SketchPointRef } from './sketch/types.js';
+export type {
+  SketchCircle,
+  SketchConstraint,
+  SketchGeometry,
+  SketchLineSegment,
+  SketchPointRef,
+} from './sketch/types.js';
 export { SKETCH_ORIGIN_REF } from './sketch/types.js';
 
 export { IDENTITY_PLACEMENT, axisAngle, type Placement } from './math/placement.js';

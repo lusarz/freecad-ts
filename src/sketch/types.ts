@@ -1,11 +1,24 @@
 import type { Vector2 } from '../math/vector2.js';
 
-/** A straight-line sketch element — the only `Part::Geometry` subtype this library supports
- * (see docs/implementation-strategy.md's sketch-shape scoping decision: straight edges only,
- * no circles/arcs yet). Coordinates are in the sketch's own local 2D frame. */
+/** A straight-line sketch element (`Part::GeomLineSegment`). Coordinates are in the sketch's own
+ * local 2D frame. */
 export interface SketchLineSegment {
   readonly start: Vector2;
   readonly end: Vector2;
+}
+
+/** A full circle sketch element (`Part::GeomCircle`, normal +Z in the sketch frame). Arcs aren't
+ * supported. */
+export interface SketchCircle {
+  readonly center: Vector2;
+  readonly radius: number;
+}
+
+/** One piece of sketch geometry, in the order it was added. */
+export type SketchGeometry = SketchLineSegment | SketchCircle;
+
+export function isSketchCircle(geometry: SketchGeometry): geometry is SketchCircle {
+  return 'radius' in geometry;
 }
 
 /** A reference to a point (or, with `pos: 0`, a whole edge) on a piece of sketch geometry, for

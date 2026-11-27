@@ -10,6 +10,9 @@ are grounded in three complementary sources, cross-checked against each other:
    - `Test.FCStd` — PartDesign Body/Sketch/Pad + Part primitives + App::Link (27 KB, FreeCAD ~0.21, 2022/2023)
    - `EngineBlock.FCStd` — official FreeCAD example, Part primitives + booleans (87 KB, FreeCAD 26.3/2026)
    - `draft_test_objects.FCStd` — official FreeCAD example, Draft workbench objects (122 KB, FreeCAD 26.3/2026)
+   - `Circles.FCStd` — written by FreeCAD 1.1.4 itself from `circles.py` (2026-11-27): a plate padded
+     from a sketch with a round hole, a round blind pocket, and a padded circle (cylinder). Ground
+     truth for circle/cylinder/seam BRep records
 2. **FreeCAD C++ source** (`src/App/*.cpp`, `src/Mod/Part/App/PropertyTopoShape.cpp`), fetched from
    the `FreeCAD/FreeCAD` GitHub `main` branch and read directly — this is the actual read/write code,
    not a description of it.

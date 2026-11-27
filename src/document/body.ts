@@ -1,12 +1,14 @@
 import { buildCutPrismBrep, type CutPrism, type PrismCut } from '../brep/cut-prism.js';
 import { buildWiresBrep } from '../brep/wire.js';
 import { IDENTITY_PLACEMENT, transformPoint, type Placement } from '../math/placement.js';
-import { signedArea, simplePolygonProblem } from '../math/polygon.js';
+import { simplePolygonProblem } from '../math/polygon.js';
+import { loopArea, type ProfileLoop } from '../math/profile.js';
 import type { Vector2 } from '../math/vector2.js';
 import {
+  isSketchCircle,
   SKETCH_ORIGIN_REF,
   type SketchConstraint,
-  type SketchLineSegment,
+  type SketchGeometry,
 } from '../sketch/types.js';
 import type { PropertyField } from '../xml/property.js';
 import { STANDARD_PLANE_PLACEMENTS, type OriginNames, type StandardPlaneName } from './origin.js';
@@ -39,20 +41,20 @@ export interface PocketOptions {
 }
 
 /**
- * A sketch being built up inside a `Body`, mirroring how you'd draw one in FreeCAD: add straight
- * edges (`addLine`, or the `addRectangle` convenience, which also emits the constraints a human
+ * A sketch being built up inside a `Body`, mirroring how you'd draw one in FreeCAD: add circles
+ * (`addCircle`) and straight edges (`addLine`, or the `addRectangle` convenience, which also emits the constraints a human
  * drawing + constraining the same rectangle would end up with — see `SketchConstraint`'s doc
  * comment, src/sketch/types.ts, for how those were grounded in a real file rather than guessed).
  *
- * Current scope (docs/implementation-strategy.md): straight edges only, forming one or more
- * simple closed loops, each drawn as consecutive `addLine` calls (every line starts where the
- * previous one ended, and a loop ends when a line returns to the loop's first point). Open
- * sketches and circles/arcs aren't supported. What the loops mean depends on the consumer: for
+ * Current scope (docs/implementation-strategy.md): one or more closed loops, each either a full
+ * circle (`addCircle`) or a simple polygon drawn as consecutive `addLine` calls (every line starts
+ * where the previous one ended, and a loop ends when a line returns to the loop's first point).
+ * Open sketches and arcs aren't supported. What the loops mean depends on the consumer: for
  * `Body.pad()` the largest is the outline and the others are holes; for `Body.pocket()` each is
  * a cut.
  */
 export class Sketch implements ObjectBuilder {
-  private readonly geometry: SketchLineSegment[] = [];
+  private readonly geometry: SketchGeometry[] = [];
   private readonly constraints: SketchConstraint[] = [];
 
   /** Where the sketch sits: its plane's placement shifted by `offset` along the plane normal. */
@@ -82,10 +84,21 @@ export class Sketch implements ObjectBuilder {
     return this;
   }
 
-  /** Adds a closed rectangular profile and the constraints that fully define it: 4 coincident
-   * constraints closing the loop, 1 pinning a corner to the sketch origin, Horizontal/Vertical on
-   * each side, a DistanceX fixing the width (bottom edge) and a DistanceY fixing the height (right
-   * edge) — see `SketchConstraint`. */
+  /** Adds a full circle — a closed loop on its own, so add it between line loops, not in the middle
+   * of one. Adds geometry only (no constraints), like `addLine`. */
+  addCircle(center: Vector2, radius: number): this {
+    if (!(radius > 0) || !Number.isFinite(radius)) {
+      throw new RangeError(`Circle radius must be positive (got ${radius})`);
+    }
+    this.geometry.push({ center, radius });
+    return this;
+  }
+
+  /** Adds a closed rectangular profile and the constraints that define its shape: 4 coincident
+   * constraints closing the loop, Horizontal/Vertical on each side, a DistanceX fixing the width
+   * (bottom edge) and a DistanceY fixing the height (right edge) — see `SketchConstraint`. Only a
+   * rectangle with its corner at (0, 0) also gets a Coincident pinning that corner to the sketch
+   * origin (fully constrained); elsewhere its position is left free, so FreeCAD keeps it put. */
   addRectangle(x: number, y: number, width: number, height: number): this {
     if (!(width > 0) || !(height > 0)) {
       throw new RangeError(`Rectangle width/height must be positive (got ${width}x${height})`);
@@ -107,11 +120,15 @@ export class Sketch implements ObjectBuilder {
         second: { geometry: base + ((i + 1) % 4), pos: 1 },
       });
     }
-    this.constraints.push({
-      kind: 'Coincident',
-      first: { geometry: base, pos: 1 },
-      second: SKETCH_ORIGIN_REF,
-    });
+    // Pin the corner to the origin only if it is the origin: FreeCAD's solver moves the rectangle
+    // to satisfy a constraint, so a rectangle at (x, y) used to jump to (0, 0) on recompute.
+    if (x === 0 && y === 0) {
+      this.constraints.push({
+        kind: 'Coincident',
+        first: { geometry: base, pos: 1 },
+        second: SKETCH_ORIGIN_REF,
+      });
+    }
     this.constraints.push({ kind: 'Horizontal', geometry: base });
     this.constraints.push({ kind: 'Horizontal', geometry: base + 2 });
     this.constraints.push({ kind: 'Vertical', geometry: base + 1 });
@@ -141,42 +158,54 @@ export class Sketch implements ObjectBuilder {
     return loops[0]!;
   }
 
-  /** Returns the sketch's closed loops, each as ordered local-frame points (one per line's start).
-   * Lines are grouped in insertion order: each must start where the previous one ended, and a
-   * loop closes when a line ends at the loop's first point. Throws if the geometry doesn't split
-   * into simple closed loops that way. */
+  /** Returns the sketch's polygon loops, each as ordered local-frame points (one per line's
+   * start). Throws if the sketch has a circle (use `getLoops`) or isn't made of closed loops. */
   getProfileLoops(): readonly (readonly Vector2[])[] {
+    return this.getLoops().map((loop) => {
+      if (loop.kind !== 'polygon') {
+        throw new Error(`Sketch "${this.name}" has a circle; use getLoops()`);
+      }
+      return loop.points;
+    });
+  }
+
+  /** Returns the sketch's closed loops in insertion order: each circle on its own, and polygons
+   * from consecutive lines — each line must start where the previous one ended, and a polygon
+   * closes when a line ends at its first point. Throws if the geometry doesn't split into simple
+   * closed loops that way. */
+  getLoops(): readonly ProfileLoop[] {
     if (this.geometry.length === 0) {
       throw new Error(`Sketch "${this.name}" has no geometry`);
     }
     const tolerance = 1e-9;
     const close = (a: Vector2, b: Vector2): boolean =>
       Math.abs(a.x - b.x) < tolerance && Math.abs(a.y - b.y) < tolerance;
+    const notClosed = (i: number): Error =>
+      new Error(
+        `Sketch "${this.name}" is not made of closed loops: the loop before geometry ${i} ` +
+          "isn't closed, or a line doesn't start where the previous one ended.",
+      );
 
-    const loops: Vector2[][] = [];
+    const loops: ProfileLoop[] = [];
     let current: Vector2[] = [];
-    this.geometry.forEach((segment, i) => {
-      const previous = this.geometry[i - 1];
-      if (current.length > 0 && previous && !close(previous.end, segment.start)) {
-        throw new Error(
-          `Sketch "${this.name}" is not made of closed loops: segment ${i - 1}'s end doesn't ` +
-            `meet segment ${i}'s start (or the loop before segment ${i} isn't closed).`,
-        );
+    let previousEnd: Vector2 | undefined;
+    this.geometry.forEach((element, i) => {
+      if (isSketchCircle(element)) {
+        if (current.length > 0) throw notClosed(i);
+        loops.push({ kind: 'circle', center: element.center, radius: element.radius });
+        return;
       }
-      current.push(segment.start);
-      if (close(segment.end, current[0]!)) {
-        loops.push(current);
+      if (current.length > 0 && !close(previousEnd!, element.start)) throw notClosed(i);
+      current.push(element.start);
+      previousEnd = element.end;
+      if (close(element.end, current[0]!)) {
+        loops.push({ kind: 'polygon', points: current });
         current = [];
       }
     });
-    if (current.length > 0) {
-      throw new Error(
-        `Sketch "${this.name}" is not made of closed loops: the last loop doesn't return to its ` +
-          'first point.',
-      );
-    }
+    if (current.length > 0) throw notClosed(this.geometry.length);
     loops.forEach((loop, i) => {
-      const problem = simplePolygonProblem(loop);
+      const problem = loop.kind === 'polygon' ? simplePolygonProblem(loop.points) : undefined;
       if (problem) throw new Error(`Sketch "${this.name}" loop ${i} isn't simple: it ${problem}`);
     });
     return loops;
@@ -185,7 +214,11 @@ export class Sketch implements ObjectBuilder {
   render(): FreeCADObject {
     const shapeFilename = `${this.name}.Shape.brp`;
     const brep = buildWiresBrep(
-      this.getProfileLoops().map((loop) => loop.map((p) => ({ x: p.x, y: p.y, z: 0 }))),
+      this.getLoops().map((loop) =>
+        loop.kind === 'circle'
+          ? { center: { x: loop.center.x, y: loop.center.y, z: 0 }, radius: loop.radius }
+          : loop.points.map((p) => ({ x: p.x, y: p.y, z: 0 })),
+      ),
       this.placement,
     );
 
@@ -293,10 +326,9 @@ export class Body implements ObjectBuilder {
       throw new RangeError(`Pad length must be positive (got ${options.length})`);
     }
 
-    const loops = sketch.getProfileLoops();
+    const loops = sketch.getLoops();
     const outerIndex = loops.reduce(
-      (best, loop, i) =>
-        Math.abs(signedArea(loop)) > Math.abs(signedArea(loops[best]!)) ? i : best,
+      (best, loop, i) => (loopArea(loop) > loopArea(loops[best]!) ? i : best),
       0,
     );
     const solid = {
@@ -349,7 +381,7 @@ export class Body implements ObjectBuilder {
 
     const to = sketch.offset;
     const from = throughAll ? -Infinity : to - options.length!;
-    const cuts: PrismCut[] = sketch.getProfileLoops().map((loop) => ({ loop, from, to }));
+    const cuts: PrismCut[] = sketch.getLoops().map((loop) => ({ loop, from, to }));
     const solid = { ...this.solid, cuts: [...this.solid.cuts, ...cuts] };
     const brep = this.buildSolid(solid, `Can't pocket sketch "${sketch.name}"`);
 

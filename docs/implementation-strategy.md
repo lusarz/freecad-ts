@@ -32,8 +32,15 @@ important finding" first if you haven't.
   inside the outline and apart from each other, reaching the top or bottom face) — see
   `geometry-and-brep.md`, "Pad + Pocket without a boolean kernel". Verified in `freecadcmd`
   against FreeCAD's own rebuild of each feature.
-- **Not done**: any other object type (`Part::Cylinder`, general booleans, circles/arcs in a
-  sketch, a second Pad on one Body, pockets on another plane or overlapping/touching cuts), no
+- **Done (2026-11-27)**: **full circles** in sketches (`Sketch.addCircle`): round through-holes
+  (a pad's inner circles), round blind pockets and recesses, round pads (cylinders, tubes), mixed
+  with polygon loops, under the same Pad/Pocket rules. Written by `src/brep/solid.ts` (planes +
+  cylinders, line/circle/seam edges), grounded in a FreeCAD 1.1.4 file
+  (`docs/samples/Circles.FCStd`) and checked against FreeCAD's own rebuild — see
+  `geometry-and-brep.md`, "Circles".
+- **Not done**: any other object type (`Part::Cylinder`, general booleans, arcs in a sketch
+  (slots, rounded corners), a second Pad on one Body, pockets on another plane or
+  overlapping/touching cuts), no
   `GuiDocument.xml`, no dependency graph
   (`Dependencies="0"` always, relying on callers adding objects in a valid order — Body/Sketch/Pad
   maintain this themselves by construction).
@@ -120,8 +127,8 @@ straight-edge sketch → single pad workflow** (general N-sided prism, not templ
 `geometry-and-brep.md`). Still missing: `Part::Cylinder`/`Part::Sphere`/`Part::Cone` (same
 box-template approach would work — see `geometry-and-brep.md`'s primitive-surface list — but each
 needs its own real-sample-file grounding the way `box-template.ts` did, not a from-the-spec
-derivation), circles/arcs in a sketch (needs cylindrical BRep surfaces, not just planes — bigger
-jump than the straight-edge prism generalization was), and general feature chains (a second Pad,
+derivation), arcs in a sketch (full circles are done — `solid.ts` — but an arc inside a loop
+needs partial cylinder faces and arc/line intersection checks), and general feature chains (a second Pad,
 cuts across the pad's axis or overlapping each other — these need an actual boolean). Pockets
 along the pad's axis are done without one (`cut-prism.ts`).
 
@@ -141,6 +148,10 @@ of the things Phase 0 has not yet confirmed — see above).
   `ElementMap` recompute prompt). The headless check found three bugs that every unit test missed, so
   run `tests/freecad-open.test.ts` (needs `freecadcmd` on PATH) after any change to the writers,
   and extend it whenever a new object type is added.
+- **A failed rebuild keeps the old shape.** FreeCAD leaves the previous `Shape` on an object whose
+  recompute fails (and its dependants stay `Touched`), so the probe also requires every object to
+  be `Up-to-date` afterwards. Without that, a sketch the solver moved (the `addRectangle` origin
+  constraint bug) went unnoticed.
 - **The probe's recompute must be forced.** Since nothing loads `Touched` any more, a plain
   `doc.recompute()` rebuilds nothing; `tests/freecad-open.test.ts` touches every object first. (It
   silently compared stored shapes with themselves between the `ElementMap` fix and the Pocket

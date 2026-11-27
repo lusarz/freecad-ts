@@ -217,6 +217,52 @@ wrong or negative volumes) on all three planes; `tests/freecad-open.test.ts` ope
 chains in FreeCAD, forces a full recompute and requires the stored and rebuilt volumes to match
 (stored and rebuilt face counts matched too when checked by hand).
 
+## Circles: cylinders, circle edges and seams (2026-11-27)
+
+Full circles in sketches (`Sketch.addCircle`) give round holes, round pockets and round pads. The
+encoding was read off `docs/samples/Circles.FCStd`, written by FreeCAD 1.1.4 itself from
+`docs/samples/circles.py` (a plate padded from a sketch with a round hole, a round blind pocket,
+and a padded circle), then generalized in `src/brep/solid.ts`:
+
+- **Circle curve** (`Curves`, type 2): `2 centre(3) axis(3) x(3) y(3) radius`, parameter
+  t ∈ [0, 2π]: `centre + r (cos t · x + sin t · y)`. A circle edge is closed: one vertex at t = 0,
+  referenced `+v 0 -v 0`, edge flags `0101100` (closed bit set).
+- **Cylinder surface** (`Surfaces`, type 2): `2 origin(3) axis(3) x(3) y(3) radius`, u = angle,
+  v = distance along the axis. The frame may be **indirect** (y = x × axis): FreeCAD's padded
+  circle has axis −Z with x = +X, y = +Y. Natural normal = ∂u × ∂v, so a direct frame's points away
+  from the axis and an indirect one's at it. This library writes a round pad's wall direct and a
+  round hole's wall indirect, so every face's normal points out of the material and stays forward
+  (FreeCAD instead keeps inward normals and reverses the whole shell: `So` → `-shell`).
+- **A cylindrical wall is one face** bounded by its two circles and a **seam**: a line edge at
+  u = 0 used twice by that face (forward and reversed), with both pcurves in one record:
+  `3  c1 c2CN surface location first last` (note `CN` glued to the second index — OCCT's writer
+  prints it that way). The first pcurve belongs to the forward use. Going counter-clockwise around
+  the (u, v) rectangle — bottom circle, seam up at u = 2π, top circle back, seam down at u = 0 — a
+  seam running towards +v is forward at u = 2π.
+- **Pcurves**: circles get one on the cylinder (the line v = height, u = t), so the circle and
+  cylinder must share x/y (a round hole's circles run with axis −n for that reason). Real FreeCAD
+  writes **no pcurves on planes at all** (not even for lines); OCCT computes them. This library
+  keeps its plane pcurves for lines and skips them for circles.
+- **Sketch geometry**: `<Geometry type="Part::GeomCircle">` with `<Circle CenterX CenterY CenterZ
+  NormalX NormalY NormalZ AngleXU Radius/>`; the sketch's `Shape` has a wire of one circle edge.
+- Real FreeCAD stores a Pocket's result as a `Compound` around the solid; a bare `Solid` (what this
+  library writes) loads the same.
+
+`tests/brep/topology.ts` now evaluates circle curves, and `solidVolume` handles circle edges (a full
+circle adds πr²(x × y) to its face's area vector) and cylinder faces (±2πr²h/3); it also rejects
+plane faces whose boundary runs against their surface normal. Both are checked against the real
+file in `tests/brep/topology.test.ts`.
+
+**Two test-trust bugs found while doing this** (both fixed):
+- `Sketch.addRectangle(x, y, …)` pinned its first corner to the sketch origin with a `Coincident`
+  even when (x, y) ≠ (0, 0). The stored geometry was right, but FreeCAD's solver moved the
+  rectangle to the origin as soon as the sketch was recomputed. Now only a rectangle at the origin
+  gets that constraint.
+- When a rebuild fails, FreeCAD keeps the object's old shape (and later features just stay
+  `Touched`), so "rebuilt volume = stored volume" passed for the Pocket test of the previous
+  release even though FreeCAD had rebuilt nothing (its moved rectangle made the Pad `Invalid`).
+  `tests/freecad-open.test.ts` now requires every object to be `Up-to-date` after the rebuild.
+
 ## Sketcher geometry and constraints — real format, grounded by example
 
 `Sketcher::SketchObject`'s `Geometry` (`Part::PropertyGeometryList`) and `Constraints`

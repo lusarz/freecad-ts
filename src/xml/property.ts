@@ -1,6 +1,11 @@
 import type { Placement } from '../math/placement.js';
 import { axisAngle } from '../math/placement.js';
-import type { SketchConstraint, SketchLineSegment, SketchPointRef } from '../sketch/types.js';
+import {
+  isSketchCircle,
+  type SketchConstraint,
+  type SketchGeometry,
+  type SketchPointRef,
+} from '../sketch/types.js';
 import { escapeXmlAttribute } from './escape.js';
 
 /**
@@ -55,7 +60,7 @@ export type PropertyValue =
       readonly object: string;
       readonly subElements?: readonly string[];
     }
-  | { readonly kind: 'Part::PropertyGeometryList'; readonly value: readonly SketchLineSegment[] }
+  | { readonly kind: 'Part::PropertyGeometryList'; readonly value: readonly SketchGeometry[] }
   | {
       readonly kind: 'Sketcher::PropertyConstraintList';
       readonly value: readonly SketchConstraint[];
@@ -176,27 +181,40 @@ function renderLinkSub(object: string, subElements: readonly string[], indent: s
  * `Part::GeomLineSegment` is supported (straight-edge-only sketches — see
  * docs/implementation-strategy.md).
  */
-function renderGeometryList(segments: readonly SketchLineSegment[], indent: string): string {
-  if (segments.length === 0) {
+/** Circles: `<Circle CenterX.. NormalX.. AngleXU Radius/>` under `type="Part::GeomCircle"`, as
+ * FreeCAD 1.1.4 writes a sketch circle (normal +Z, `AngleXU` 0). */
+function renderGeometryList(geometry: readonly SketchGeometry[], indent: string): string {
+  if (geometry.length === 0) {
     return `${indent}<GeometryList count="0">\n${indent}</GeometryList>`;
   }
-  const items = segments
-    .map((segment, i) => {
+  const f = formatDocFloat;
+  const items = geometry
+    .map((element, i) => {
       const id = i + 1;
+      const [type, body] = isSketchCircle(element)
+        ? [
+            'Part::GeomCircle',
+            `<Circle CenterX="${f(element.center.x)}" CenterY="${f(element.center.y)}" CenterZ="${f(0)}" ` +
+              `NormalX="${f(0)}" NormalY="${f(0)}" NormalZ="${f(1)}" AngleXU="${f(0)}" Radius="${f(element.radius)}"/>`,
+          ]
+        : [
+            'Part::GeomLineSegment',
+            `<LineSegment StartX="${f(element.start.x)}" StartY="${f(element.start.y)}" StartZ="${f(0)}" ` +
+              `EndX="${f(element.end.x)}" EndY="${f(element.end.y)}" EndZ="${f(0)}"/>`,
+          ];
       return (
-        `${indent}  <Geometry type="Part::GeomLineSegment" id="${id}" migrated="1">\n` +
+        `${indent}  <Geometry type="${type}" id="${id}" migrated="1">\n` +
         `${indent}    <GeoExtensions count="1">\n` +
         `${indent}      <GeoExtension type="Sketcher::SketchGeometryExtension" id="${id}" ` +
         `internalGeometryType="0" geometryModeFlags="00000000000000000000000000000000"/>\n` +
         `${indent}    </GeoExtensions>\n` +
-        `${indent}    <LineSegment StartX="${formatDocFloat(segment.start.x)}" StartY="${formatDocFloat(segment.start.y)}" StartZ="${formatDocFloat(0)}" ` +
-        `EndX="${formatDocFloat(segment.end.x)}" EndY="${formatDocFloat(segment.end.y)}" EndZ="${formatDocFloat(0)}"/>\n` +
+        `${indent}    ${body}\n` +
         `${indent}    <Construction value="0"/>\n` +
         `${indent}  </Geometry>`
       );
     })
     .join('\n');
-  return `${indent}<GeometryList count="${segments.length}">\n${items}\n${indent}</GeometryList>`;
+  return `${indent}<GeometryList count="${geometry.length}">\n${items}\n${indent}</GeometryList>`;
 }
 
 /** Renders a `Sketcher::SketchObject`'s `Constraints` property. See `SketchConstraint`'s doc

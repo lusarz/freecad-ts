@@ -92,7 +92,7 @@ export class FreeCADDocument {
    * `App::Origin` and the 6 standard datum sub-objects (3 axes + 3 planes) a `Sketch` can attach
    * to. Returns a `Body` handle: call `.newSketch(planeName)` on it to start a sketch, then
    * `.pad(sketch, { length })` to extrude it, and `.pocket(...)` to cut into it — see `Body`'s own
-   * doc comment for current scope (one pad, then pockets along its axis; straight edges only).
+   * doc comment for current scope (one pad, then pockets along its axis; straight edges and full circles).
    */
   addBody(options: AddBodyOptions = {}): Body {
     const name = this.allocateName(options.name, 'Body');

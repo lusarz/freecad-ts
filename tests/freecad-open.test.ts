@@ -40,6 +40,8 @@ touched = [o.Name for o in doc.Objects if "Touched" in o.State]
 for o in doc.Objects:
     o.touch()
 rebuilt = doc.recompute()
+# A failed rebuild keeps the old shape, which would make "rebuilt = stored" pass vacuously
+failed = {o.Name: o.State for o in doc.Objects if o.State != ["Up-to-date"]}
 for o in doc.Objects:
     if o.Name in loaded:
         loaded[o.Name]["recomputed"] = info(o)
@@ -47,7 +49,7 @@ for o in doc.Objects:
         # solve(): 0 = solved; negative = conflicting/redundant/failed (FreeCAD only prints those)
         loaded[o.Name]["solve"] = o.solve()
         loaded[o.Name]["constraints"] = [c.Type for c in o.Constraints]
-print("RESULT " + json.dumps({"count": len(doc.Objects), "touched": touched, "rebuilt": rebuilt, "objects": loaded}), flush=True)
+print("RESULT " + json.dumps({"count": len(doc.Objects), "touched": touched, "rebuilt": rebuilt, "failed": failed, "objects": loaded}), flush=True)
 `;
 
 interface ShapeInfo {
@@ -61,6 +63,7 @@ interface Probe {
   count: number;
   touched: string[];
   rebuilt: number;
+  failed: Record<string, string[]>;
   objects: Record<
     string,
     ShapeInfo & { typeId: string; recomputed: ShapeInfo; solve?: number; constraints?: string[] }
@@ -118,6 +121,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
     // An outdated shape ElementMap version marks objects Touched on load, and the GUI then asks
     // to "recompute for migration purposes" (see ELEMENT_MAP_VERSION in src/xml/property.ts).
     expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
 
     const uArea = 12 * 10 - 8 * 8;
     for (const [name, volume] of [
@@ -196,6 +200,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
 
     const result = await openInFreecad(doc);
     expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
     // At least the 6 sketches and 6 features were rebuilt (datum objects may not count).
     expect(result.rebuilt).toBeGreaterThanOrEqual(12);
     const expected = [
@@ -221,6 +226,82 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       'Sketch003',
       'Sketch004',
       'Sketch005',
+    ]) {
+      expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
+    }
+  }, 180_000);
+
+  it('loads round holes, round pockets and round pads that match what FreeCAD rebuilds', async () => {
+    const doc = new FreeCADDocument({ label: 'Circle test' });
+    const PI = Math.PI;
+
+    // XY: 30x20x6 plate with a round through-hole in the pad sketch...
+    const plate = doc.addBody();
+    const base = plate.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 30, 20).addCircle({ x: 5, y: 5 }, 2);
+    plate.pad(base, { length: 6 });
+    // ...a round blind pocket (bearing-seat style) and a square one from the top...
+    const top = plate.newSketch('XY_Plane', { offset: 6 });
+    top.addCircle({ x: 15, y: 10 }, 5).addRectangle(24, 2, 4, 4);
+    plate.pocket(top, { length: 2 });
+    // ...a round through-all hole...
+    const through = plate.newSketch('XY_Plane', { offset: 6 });
+    through.addCircle({ x: 5, y: 15 }, 1.5);
+    plate.pocket(through, { throughAll: true });
+    // ...and a round recess from the bottom.
+    const under = plate.newSketch('XY_Plane', { offset: 1 });
+    under.addCircle({ x: 26, y: 15 }, 2.5);
+    plate.pocket(under, { length: 5 });
+
+    // XZ: a tube (round pad, round through pocket).
+    const tube = doc.addBody();
+    const tubeBase = tube.newSketch('XZ_Plane');
+    tubeBase.addCircle({ x: 0, y: 0 }, 4);
+    tube.pad(tubeBase, { length: 10 });
+    const bore = tube.newSketch('XZ_Plane', { offset: 10 });
+    bore.addCircle({ x: 0, y: 0 }, 1.5);
+    tube.pocket(bore, { throughAll: true });
+
+    // YZ: a round pad with a square blind pocket.
+    const puck = doc.addBody();
+    const puckBase = puck.newSketch('YZ_Plane');
+    puckBase.addCircle({ x: 1, y: 2 }, 5);
+    puck.pad(puckBase, { length: 4 });
+    const slot = puck.newSketch('YZ_Plane', { offset: 4 });
+    slot.addRectangle(-1, 0, 4, 4);
+    puck.pocket(slot, { length: 1 });
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    const platePad = 3600 - 4 * PI * 6;
+    const seat = platePad - 25 * PI * 2 - 16 * 2;
+    const expected = [
+      ['Pad', platePad],
+      ['Pocket', seat],
+      ['Pocket001', seat - 2.25 * PI * 6],
+      ['Pocket002', seat - 2.25 * PI * 6 - 6.25 * PI * 1],
+      ['Body', seat - 2.25 * PI * 6 - 6.25 * PI * 1],
+      ['Pad001', 16 * PI * 10],
+      ['Pocket003', (16 - 2.25) * PI * 10],
+      ['Pad002', 25 * PI * 4],
+      ['Pocket004', 25 * PI * 4 - 16],
+    ] as const;
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+    }
+    for (const name of [
+      'Sketch',
+      'Sketch001',
+      'Sketch002',
+      'Sketch003',
+      'Sketch004',
+      'Sketch005',
+      'Sketch006',
+      'Sketch007',
     ]) {
       expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
     }

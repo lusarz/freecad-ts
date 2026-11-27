@@ -2,15 +2,15 @@
  * freecad-ts — a TypeScript library for writing .FCStd files that FreeCAD can open natively.
  *
  * See docs/implementation-strategy.md for the overall plan. Current scope: `Part::Box`, and a
- * `PartDesign::Body` with one sketch (straight edges only) + one `pad()` — no `GuiDocument.xml`/
- * view-state support yet. See `FreeCADDocument`/`Body`/`Sketch`'s own doc comments for exactly
- * what's covered and what isn't (e.g. chaining multiple pads onto one Body).
+ * `PartDesign::Body` with one `pad()` followed by `pocket()`s along its axis (straight-edge
+ * sketches only) — no `GuiDocument.xml`/view-state support yet. See `FreeCADDocument`/`Body`/
+ * `Sketch`'s own doc comments for exactly what's covered and what isn't.
  */
 
 export { FreeCADDocument } from './document/document.js';
 export type { AddBodyOptions, AddBoxOptions, FreeCADDocumentOptions } from './document/document.js';
 export { Body, Sketch } from './document/body.js';
-export type { NewSketchOptions, PadOptions } from './document/body.js';
+export type { NewSketchOptions, PadOptions, PocketOptions } from './document/body.js';
 export { StandardPlane } from './document/origin.js';
 export type { StandardPlaneName } from './document/origin.js';
 export { saveFCStd } from './save.js';

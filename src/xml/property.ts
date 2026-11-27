@@ -28,6 +28,9 @@ export type PropertyValue =
   | { readonly kind: 'App::PropertyString'; readonly value: string }
   | { readonly kind: 'App::PropertyBool'; readonly value: boolean }
   | { readonly kind: 'App::PropertyInteger'; readonly value: number }
+  /** The selected index into the property's built-in (static, C++-registered) choice list, e.g.
+   * a PartDesign feature's `Type` (`0` = `Length`). Custom runtime lists aren't supported. */
+  | { readonly kind: 'App::PropertyEnumeration'; readonly value: number }
   | {
       readonly kind:
         | 'App::PropertyFloat'
@@ -79,6 +82,7 @@ export function renderProperty(field: PropertyField, indent: string): string {
     case 'App::PropertyBool':
       return `${open}\n${indent}  <Bool value="${value.value ? 'true' : 'false'}"/>\n${close}`;
     case 'App::PropertyInteger':
+    case 'App::PropertyEnumeration':
       return `${open}\n${indent}  <Integer value="${value.value}"/>\n${close}`;
     case 'App::PropertyFloat':
     case 'App::PropertyLength':

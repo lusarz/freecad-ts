@@ -15,31 +15,47 @@ import { formatLocationEntry, real15, TShapeTable } from './format.js';
  * placement, for a sketch) is applied via a single `Locations` entry.
  */
 export function buildWireBrep(points: readonly Vector3[], placement: Placement): string {
-  const n = points.length;
-  if (n < 2) {
-    throw new RangeError(`A wire needs at least 2 points (got ${n})`);
-  }
-
-  const builder = new WireBuilder();
-  const vertexIds = points.map((p) => builder.addVertex(p));
-
-  const edgeIds = points.map((p, i) => {
-    const next = points[(i + 1) % n]!;
-    const vec = { x: next.x - p.x, y: next.y - p.y, z: next.z - p.z };
-    const len = Math.sqrt(vec.x * vec.x + vec.y * vec.y + vec.z * vec.z);
-    if (!(len > 0)) {
-      throw new RangeError(`Wire has a zero-length segment at point ${i}`);
-    }
-    const dir = { x: vec.x / len, y: vec.y / len, z: vec.z / len };
-    return builder.addEdge(p, dir, len, vertexIds[i]!, vertexIds[(i + 1) % n]!);
-  });
-
-  const wireId = builder.addWire(edgeIds);
-  return builder.render(wireId, placement);
+  return buildWiresBrep([points], placement);
 }
 
-/** Minimal version of `PrismBuilder` (see `prism.ts`) for a loose wire: no surfaces, no pcurves,
- * just vertices + 3D-line edges + one closed wire. */
+/**
+ * Like `buildWireBrep`, for a sketch made of several closed loops: one wire per loop, gathered
+ * into a `Compound` — what a real FreeCAD 1.1.4 sketch with two loops stores (`Co` record, flags
+ * `1100000`, written after the wires). A single loop is written as a bare wire, exactly as
+ * `buildWireBrep` does.
+ */
+export function buildWiresBrep(
+  loops: readonly (readonly Vector3[])[],
+  placement: Placement,
+): string {
+  if (loops.length === 0) {
+    throw new RangeError('A sketch shape needs at least one loop');
+  }
+  const builder = new WireBuilder();
+  const wireIds = loops.map((points) => {
+    const n = points.length;
+    if (n < 2) {
+      throw new RangeError(`A wire needs at least 2 points (got ${n})`);
+    }
+    const vertexIds = points.map((p) => builder.addVertex(p));
+    const edgeIds = points.map((p, i) => {
+      const next = points[(i + 1) % n]!;
+      const vec = { x: next.x - p.x, y: next.y - p.y, z: next.z - p.z };
+      const len = Math.sqrt(vec.x * vec.x + vec.y * vec.y + vec.z * vec.z);
+      if (!(len > 0)) {
+        throw new RangeError(`Wire has a zero-length segment at point ${i}`);
+      }
+      const dir = { x: vec.x / len, y: vec.y / len, z: vec.z / len };
+      return builder.addEdge(p, dir, len, vertexIds[i]!, vertexIds[(i + 1) % n]!);
+    });
+    return builder.addWire(edgeIds);
+  });
+  const root = wireIds.length === 1 ? wireIds[0]! : builder.addCompound(wireIds);
+  return builder.render(root, placement);
+}
+
+/** Minimal version of `PlanarBrepBuilder` (see `polyhedron.ts`) for loose wires: no surfaces, no
+ * pcurves, just vertices + 3D-line edges + closed wires (+ a compound when there are several). */
 class WireBuilder {
   private readonly curves: string[] = [];
   private readonly tshapes = new TShapeTable();
@@ -72,6 +88,12 @@ class WireBuilder {
   addWire(edges: readonly number[]): number {
     return this.tshapes.add(
       (ref) => `Wi\n\n0101100\n${edges.map((e) => `+${ref(e)} 0`).join(' ')} *`,
+    );
+  }
+
+  addCompound(children: readonly number[]): number {
+    return this.tshapes.add(
+      (ref) => `Co\n\n1100000\n${children.map((c) => `+${ref(c)} 0`).join(' ')} *`,
     );
   }
 

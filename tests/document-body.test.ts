@@ -92,7 +92,7 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
     const body = doc.addBody();
     const sketch = body.newSketch('XY_Plane');
     sketch.addLine({ x: 0, y: 0 }, { x: 10, y: 0 }); // open — doesn't close back to (0,0)
-    expect(() => body.pad(sketch, { length: 5 })).toThrow(/not a single closed loop/);
+    expect(() => body.pad(sketch, { length: 5 })).toThrow(/not made of closed loops/);
   });
 
   it("auto-suffixes a second Body's Origin and datum planes to avoid name collisions", () => {
@@ -115,5 +115,134 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
     const sketch = body.newSketch(StandardPlane.YZ);
     sketch.addRectangle(0, 0, 1, 1);
     expect(sketch.placement).toEqual(body.newSketch('YZ_Plane').placement);
+  });
+});
+
+/** The XML of one `<Object name="...">` block in Document.xml's ObjectData section. */
+function objectXml(xml: string, name: string): string {
+  const start = xml.indexOf(`<Object name="${name}">`);
+  return xml.slice(start, xml.indexOf('</Object>', start));
+}
+function propertyXml(object: string, property: string): string {
+  const start = object.indexOf(`<Property name="${property}"`);
+  return start < 0 ? '' : object.slice(start, object.indexOf('</Property>', start));
+}
+
+describe('Body.pocket (pad, then pockets on the same Body)', () => {
+  function plate() {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const base = body.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 20, 10);
+    const pad = body.pad(base, { length: 5 });
+    return { doc, body, pad };
+  }
+
+  it('chains Pad -> Pocket -> Pocket: BaseFeature, Tip, Group order, only the Tip visible', () => {
+    const { doc, body, pad } = plate();
+    const top = body.newSketch('XY_Plane', { offset: 5 });
+    top.addRectangle(2, 2, 4, 4);
+    const recess = body.pocket(top, { length: 2 });
+    const through = body.newSketch('XY_Plane', { offset: 5 });
+    through.addRectangle(10, 2, 4, 4);
+    const hole = body.pocket(through, { throughAll: true });
+
+    const xml = doc.toFiles().get('Document.xml')!;
+    const bodyXml = objectXml(xml, body.name);
+    expect(propertyXml(bodyXml, 'Tip')).toContain(`<Link value="${hole}"/>`);
+    expect(propertyXml(bodyXml, 'Group')).toMatch(
+      new RegExp(
+        ['Sketch', pad, top.name, recess, through.name, hole].map((n) => `"${n}"`).join('[^]*'),
+      ),
+    );
+
+    expect(propertyXml(objectXml(xml, recess), 'BaseFeature')).toContain(`<Link value="${pad}"/>`);
+    expect(propertyXml(objectXml(xml, hole), 'BaseFeature')).toContain(`<Link value="${recess}"/>`);
+    expect(propertyXml(objectXml(xml, recess), 'Type')).toMatch(
+      /type="App::PropertyEnumeration"[^]*<Integer value="0"\/>/,
+    );
+    expect(propertyXml(objectXml(xml, recess), 'Length')).toContain('<Float value="2.');
+    expect(propertyXml(objectXml(xml, hole), 'Type')).toContain('<Integer value="1"/>'); // ThroughAll
+    expect(propertyXml(objectXml(xml, hole), 'Length')).toBe('');
+
+    for (const [name, visible] of [
+      [pad, false],
+      [recess, false],
+      [hole, true],
+    ] as const) {
+      expect(propertyXml(objectXml(xml, name), 'Visibility'), name).toContain(
+        `<Bool value="${visible}"/>`,
+      );
+    }
+  });
+
+  it('writes the sketch offset as AttachmentOffset and into the sketch Placement', () => {
+    const { doc, body } = plate();
+    const sketch = body.newSketch('XZ_Plane', { offset: 3 });
+    sketch.addRectangle(0, 0, 1, 1);
+    // XZ_Plane's normal is -Y (its rotation maps local +Z to global -Y).
+    expect(sketch.placement.position.x).toBeCloseTo(0, 12);
+    expect(sketch.placement.position.y).toBeCloseTo(-3, 12);
+    expect(sketch.placement.position.z).toBeCloseTo(0, 12);
+    const sketchXml = objectXml(doc.toFiles().get('Document.xml')!, sketch.name);
+    expect(propertyXml(sketchXml, 'AttachmentOffset')).toContain('Pz="3.');
+  });
+
+  it("stores the Body's shape as the Tip's (the pocketed solid)", () => {
+    const { doc, body } = plate();
+    const top = body.newSketch('XY_Plane', { offset: 5 });
+    top.addRectangle(2, 2, 4, 4).addRectangle(10, 2, 4, 4);
+    const pocket = body.pocket(top, { length: 2 });
+    const files = doc.toFiles();
+    expect(files.get(`${body.name}.Shape.brp`)).toBe(files.get(`${pocket}.Shape.brp`));
+    // A sketch with two loops is stored as a compound of two wires.
+    expect(files.get(`${top.name}.Shape.brp`)).toMatch(/\nCo\n\n1100000\n\+\d+ 0 \+\d+ 0 \*/);
+  });
+
+  it('pads a sketch with inner loops as an outline with through-holes', () => {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addRectangle(0, 0, 20, 10).addRectangle(2, 2, 4, 4);
+    const pad = body.pad(sketch, { length: 5 });
+    // 8 side walls, top and bottom (each with 2 wires).
+    expect(doc.toFiles().get(`${pad}.Shape.brp`)).toContain('Surfaces 10');
+  });
+
+  it('rejects pockets it cannot build, without changing the Body', () => {
+    const { doc, body } = plate();
+    const pocketWith = (plane: 'XY_Plane' | 'XZ_Plane', offset: number, x: number, w: number) => {
+      const sketch = body.newSketch(plane, { offset });
+      sketch.addRectangle(x, 2, w, 4);
+      return sketch;
+    };
+    expect(() => body.pocket(pocketWith('XZ_Plane', 0, 2, 4), { length: 1 })).toThrow(
+      /same plane as the Body's pad \(XY_Plane\)/,
+    );
+    expect(() => body.pocket(pocketWith('XY_Plane', 3, 2, 4), { length: 1 })).toThrow(
+      /enclosed void/,
+    );
+    expect(() => body.pocket(pocketWith('XY_Plane', 5, 0, 4), { length: 1 })).toThrow(
+      /strictly inside/,
+    );
+    const ok = pocketWith('XY_Plane', 5, 2, 4);
+    expect(() => body.pocket(ok, {})).toThrow(/exactly one of/);
+    expect(() => body.pocket(ok, { length: 1, throughAll: true })).toThrow(/exactly one of/);
+    expect(() => body.pocket(ok, { length: 0 })).toThrow(/must be positive/);
+    body.pocket(ok, { length: 1 });
+    expect(() => body.pocket(pocketWith('XY_Plane', 5, 4, 4), { length: 1 })).toThrow(
+      /overlap or touch/,
+    );
+
+    const other = doc.addBody().newSketch('XY_Plane', { offset: 5 });
+    other.addRectangle(12, 2, 2, 2);
+    expect(() => body.pocket(other, { length: 1 })).toThrow(/doesn't belong to Body/);
+  });
+
+  it('throws when pocketing before padding', () => {
+    const body = new FreeCADDocument().addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addRectangle(0, 0, 1, 1);
+    expect(() => body.pocket(sketch, { length: 1 })).toThrow(/pad\(\) a sketch first/);
   });
 });

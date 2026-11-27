@@ -25,7 +25,7 @@ const hasFreecad = (() => {
 })();
 
 // Prints one JSON line per object with a shape: as loaded from the file, then after FreeCAD
-// recomputes the document (which rebuilds each Pad from its sketch).
+// recomputes the whole document (rebuilding each Pad/Pocket from its sketch).
 const PROBE = `
 import FreeCAD, json, sys
 doc = FreeCAD.openDocument(sys.argv[-1])
@@ -36,7 +36,10 @@ def info(o):
 loaded = {o.Name: dict(info(o), typeId=o.TypeId) for o in doc.Objects if hasattr(o, "Shape")}
 # Before recompute: "Touched" here is what makes the GUI ask to recompute on open
 touched = [o.Name for o in doc.Objects if "Touched" in o.State]
-doc.recompute()
+# Nothing is Touched in a good file, so recompute() alone would rebuild nothing: force it
+for o in doc.Objects:
+    o.touch()
+rebuilt = doc.recompute()
 for o in doc.Objects:
     if o.Name in loaded:
         loaded[o.Name]["recomputed"] = info(o)
@@ -44,7 +47,7 @@ for o in doc.Objects:
         # solve(): 0 = solved; negative = conflicting/redundant/failed (FreeCAD only prints those)
         loaded[o.Name]["solve"] = o.solve()
         loaded[o.Name]["constraints"] = [c.Type for c in o.Constraints]
-print("RESULT " + json.dumps({"count": len(doc.Objects), "touched": touched, "objects": loaded}), flush=True)
+print("RESULT " + json.dumps({"count": len(doc.Objects), "touched": touched, "rebuilt": rebuilt, "objects": loaded}), flush=True)
 `;
 
 interface ShapeInfo {
@@ -57,6 +60,7 @@ interface ShapeInfo {
 interface Probe {
   count: number;
   touched: string[];
+  rebuilt: number;
   objects: Record<
     string,
     ShapeInfo & { typeId: string; recomputed: ShapeInfo; solve?: number; constraints?: string[] }
@@ -144,5 +148,81 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       'DistanceX',
       'DistanceY',
     ]);
+  }, 180_000);
+
+  it('loads Pad -> Pocket chains whose stored solids match what FreeCAD rebuilds', async () => {
+    const doc = new FreeCADDocument({ label: 'Pocket test' });
+    const poly = (
+      sketch: ReturnType<typeof body.newSketch>,
+      pts: readonly (readonly [number, number])[],
+    ) =>
+      pts.forEach(([x, y], i) => {
+        const [nx, ny] = pts[(i + 1) % pts.length]!;
+        sketch.addLine({ x, y }, { x: nx, y: ny });
+      });
+
+    // XY: 30x20x6 plate with a through-hole from the pad sketch's inner loop...
+    const body = doc.addBody();
+    const base = body.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 30, 20).addRectangle(2, 2, 4, 4);
+    body.pad(base, { length: 6 });
+    // ...two 6x6 recesses 3 deep from the top, one loop drawn clockwise...
+    const top = body.newSketch('XY_Plane', { offset: 6 });
+    top.addRectangle(10, 4, 6, 6);
+    poly(top, [
+      [20, 4],
+      [20, 10],
+      [26, 10],
+      [26, 4],
+    ]);
+    body.pocket(top, { length: 3 });
+    // ...a pocket sketched inside the solid (z = 2) cutting down past the bottom: a bottom recess...
+    const inside = body.newSketch('XY_Plane', { offset: 2 });
+    inside.addRectangle(2, 12, 6, 5);
+    body.pocket(inside, { length: 10 });
+    // ...and a through-all hole from the top.
+    const through = body.newSketch('XY_Plane', { offset: 6 });
+    through.addRectangle(20, 13, 5, 4);
+    body.pocket(through, { throughAll: true });
+
+    // XZ (rotated frame): 10x8x4 block with a 3x3 recess 1.5 deep from its far face.
+    const side = doc.addBody();
+    const sideBase = side.newSketch('XZ_Plane');
+    sideBase.addRectangle(0, 0, 10, 8);
+    side.pad(sideBase, { length: 4 });
+    const sideTop = side.newSketch('XZ_Plane', { offset: 4 });
+    sideTop.addRectangle(2, 2, 3, 3);
+    side.pocket(sideTop, { length: 1.5 });
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    // At least the 6 sketches and 6 features were rebuilt (datum objects may not count).
+    expect(result.rebuilt).toBeGreaterThanOrEqual(12);
+    const expected = [
+      ['Pad', 3600 - 16 * 6],
+      ['Pocket', 3600 - 16 * 6 - 2 * 36 * 3],
+      ['Pocket001', 3600 - 16 * 6 - 2 * 36 * 3 - 30 * 2],
+      ['Pocket002', 3600 - 16 * 6 - 2 * 36 * 3 - 30 * 2 - 20 * 6],
+      ['Body', 3600 - 16 * 6 - 2 * 36 * 3 - 30 * 2 - 20 * 6],
+      ['Pad001', 320],
+      ['Pocket003', 320 - 9 * 1.5],
+      ['Body001', 320 - 9 * 1.5],
+    ] as const;
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+    }
+    for (const name of [
+      'Sketch',
+      'Sketch001',
+      'Sketch002',
+      'Sketch003',
+      'Sketch004',
+      'Sketch005',
+    ]) {
+      expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
+    }
   }, 180_000);
 });

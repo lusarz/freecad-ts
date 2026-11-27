@@ -593,4 +593,63 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
     }
   }, 180_000);
+
+  it('loads the same seat pocketed into both faces that FreeCAD rebuilds the same', async () => {
+    const doc = new FreeCADDocument({ label: 'Two-sided seat test' });
+    const PI = Math.PI;
+
+    // XY: a 10 mm bearing housing with a d10.1 x 4 seat from the top and the same seat from the
+    // bottom (2 mm wall between), then an axle hole through the wall.
+    const housing = doc.addBody();
+    const base = housing.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 20, 20);
+    housing.pad(base, { length: 10 });
+    const top = housing.newSketch('XY_Plane', { offset: 10 });
+    top.addCircle({ x: 10, y: 10 }, 5.05);
+    housing.pocket(top, { length: 4 });
+    const bottom = housing.newSketch('XY_Plane', { offset: 4 });
+    bottom.addCircle({ x: 10, y: 10 }, 5.05);
+    housing.pocket(bottom, { length: 4 });
+    const axle = housing.newSketch('XY_Plane', { offset: 10 });
+    axle.addCircle({ x: 10, y: 10 }, 1.5);
+    housing.pocket(axle, { throughAll: true });
+
+    // YZ: a square recess into each face of a round plate.
+    const disc = doc.addBody();
+    const discBase = disc.newSketch('YZ_Plane');
+    discBase.addCircle({ x: 0, y: 0 }, 10);
+    disc.pad(discBase, { length: 6 });
+    const front = disc.newSketch('YZ_Plane', { offset: 6 });
+    front.addRectangle(-3, -3, 6, 6);
+    disc.pocket(front, { length: 2 });
+    const back = disc.newSketch('YZ_Plane', { offset: 2 });
+    back.addRectangle(-3, -3, 6, 6);
+    disc.pocket(back, { length: 2 });
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    const seat = 5.05 * 5.05 * PI * 4;
+    const v = [4000, 4000 - seat, 4000 - 2 * seat, 4000 - 2 * seat - 2.25 * PI * 2];
+    const discPad = 100 * PI * 6;
+    const expected = [
+      ['Pad', v[0]!],
+      ['Pocket', v[1]!],
+      ['Pocket001', v[2]!],
+      ['Pocket002', v[3]!],
+      ['Body', v[3]!],
+      ['Pad001', discPad],
+      ['Pocket003', discPad - 36 * 2],
+      ['Pocket004', discPad - 36 * 4],
+    ] as const;
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+      shape.bbox!.forEach((b, k) =>
+        expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6),
+      );
+    }
+  }, 180_000);
 });

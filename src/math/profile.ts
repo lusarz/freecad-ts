@@ -3,6 +3,7 @@ import {
   pathsTouch,
   pointStrictlyInsidePath,
   reversePath,
+  segmentEnd,
   segmentStart,
   type PathSegment,
 } from './path.js';
@@ -64,5 +65,40 @@ export function loopsDisjoint(a: ProfileLoop, b: ProfileLoop): boolean {
     !pathsTouch(sa, sb) &&
     !pointStrictlyInsidePath(segmentStart(sa[0]!), sb) &&
     !pointStrictlyInsidePath(segmentStart(sb[0]!), sa)
+  );
+}
+
+/**
+ * Whether two loops are the same closed curve (to within 1e-9), whatever their kind, starting
+ * point or direction: e.g. the same circle sketched twice, or a polygon and a path of the same
+ * lines.
+ */
+export function loopsEqual(a: ProfileLoop, b: ProfileLoop): boolean {
+  const sa = loopSegments(normalizeLoop(a));
+  const sb = loopSegments(normalizeLoop(b));
+  if (sa.length !== sb.length) return false;
+  for (let shift = 0; shift < sb.length; shift++) {
+    if (sa.every((s, k) => segmentsEqual(s, sb[(k + shift) % sb.length]!))) return true;
+  }
+  return false;
+}
+
+const SAME = 1e-9;
+
+function samePoint(p: Vector2, q: Vector2): boolean {
+  return Math.abs(p.x - q.x) <= SAME && Math.abs(p.y - q.y) <= SAME;
+}
+
+function segmentsEqual(s: PathSegment, t: PathSegment): boolean {
+  if (s.kind !== t.kind) return false;
+  if (!samePoint(segmentStart(s), segmentStart(t)) || !samePoint(segmentEnd(s), segmentEnd(t))) {
+    return false;
+  }
+  if (s.kind === 'line' || t.kind === 'line') return true;
+  // Same endpoints, centre, radius and sweep: the same arc (angles may differ by full turns).
+  return (
+    samePoint(s.center, t.center) &&
+    Math.abs(s.radius - t.radius) <= SAME &&
+    Math.abs(s.to - s.from - (t.to - t.from)) <= SAME
   );
 }

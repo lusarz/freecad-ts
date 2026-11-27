@@ -12,13 +12,16 @@ sketch-then-pad workflow — `addBody({ placement? })` → `body.newSketch(plane
 sketch loops are polygons, full circles (`addCircle`) or paths of lines and arcs (`addArc`,
 `addSlot`, `addRoundedRectangle`), several per sketch,
 with an optional `offset`; a first Pad per Body
-followed by any number of Pockets and further Pads (bosses) along its axis, in any order, which may
-nest (`src/brep/cut-prism.ts` has the rules). All
+followed by any number of Pockets and further Pads (bosses) in any order, on any standard plane,
+crossing the outline or each other. Two geometry paths: `src/brep/cut-prism.ts` (same plane, loops
+nested or apart — used whenever it applies) and `src/brep/feature-solid.ts` (everything else, as
+long as every intersection is a line or a circle; its doc comment has the rules). All
 of it is tested, including geometry verified against real FreeCAD output where a real file exists
 to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and numerically where it
 doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,
-`wire.test.ts`, `cut-prism.test.ts`). **Still missing**: any other object type, `GuiDocument.xml`,
-features on another plane, or anything else a real boolean would be needed for. The FreeCAD open test forces a
+`wire.test.ts`, `cut-prism.test.ts`, `feature-solid.test.ts`). **Still missing**: any other object
+type, `GuiDocument.xml`, intersections that are neither lines nor circles (a hole meeting a round
+wall at an angle), or anything else a real boolean would be needed for. The FreeCAD open test forces a
 full rebuild and requires every object `Up-to-date` afterwards — a failed rebuild keeps the old
 shape, which once hid a real bug. Generated files **do** open in a real FreeCAD 1.1.4 headless
 (`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI has been checked
@@ -82,7 +85,12 @@ them separate:
    `polyhedron.ts`), `cut-prism.ts` (what `Body.pad()`/`Body.pocket()` actually use: a prism minus
    straight cuts and bosses along its own axis, polygon, circle or line/arc loops,
    built directly since there's no boolean kernel — its doc comment lists the rules it enforces;
-   see `geometry-and-brep.md`'s "Pad + Pocket without a boolean kernel"), `wire.ts` (a sketch's
+   see `geometry-and-brep.md`'s "Pad + Pocket without a boolean kernel"), `feature-solid.ts`
+   (the general path `Body` falls back to when `CutPrism` can't build a feature: boundary
+   evaluation of an ordered feature list — each carrier plane split by a 2D arrangement of lines
+   and arcs, `src/math/arrangement.ts`, each cylinder by an angle × height grid, pieces kept where
+   material is on one side only — see `geometry-and-brep.md`'s "Features on several planes"),
+   `wire.ts` (a sketch's
    loose-`Wire` shape (lines, arcs or one circle), or a `Compound` of wires for a multi-loop sketch — `Sketch.render()` uses
    this), `format.ts` (the two numeric-precision
    formatters BRep text needs, the shared `Locations`-entry writer `box.ts`/`wire.ts` both

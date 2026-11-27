@@ -54,6 +54,39 @@ function readCurves(lines: readonly string[]): Curve[] {
   });
 }
 
+/** Curve2ds section: "1 u v du dv" (lines) — the only 2D curves this library writes. */
+function readCurve2ds(lines: readonly string[]): number[][] {
+  const at = lines.findIndex((l) => l.startsWith('Curve2ds '));
+  const count = Number(lines[at]!.split(' ')[1]);
+  return lines.slice(at + 1, at + 1 + count).map((line) => line.trim().split(/\s+/).map(Number));
+}
+
+/** An edge's pcurve on surface `surfaceIndex` (a seam's first one for its forward use, its
+ * second for its reversed use), as a 2D line u + du t, v + dv t over [first, last]. */
+function pcurveOn(
+  record: readonly string[],
+  surfaceIndex: number,
+  occurrence: number,
+  curve2ds: readonly number[][],
+): { u: number; v: number; du: number; dv: number; first: number; last: number } {
+  for (const line of record.slice(3)) {
+    const fields = line.trim().split(/\s+/);
+    if (fields[0] === '0') break;
+    let curve: number;
+    let rest: string[];
+    if (fields[0] === '2') [curve, rest] = [Number(fields[1]), fields.slice(2)];
+    else if (fields[0] === '3') {
+      const [c1, c2] = [Number(fields[1]), Number(fields[2]!.replace(/CN$|C0$|C1$|C2$/, ''))];
+      [curve, rest] = [occurrence > 0 ? c1 : c2, fields.slice(3)];
+    } else continue;
+    if (Number(rest[0]) !== surfaceIndex) continue;
+    const c = curve2ds[curve - 1]!;
+    if (c[0] !== 1) throw new Error(`2D curve ${curve} isn't a line`);
+    return { u: c[1]!, v: c[2]!, du: c[3]!, dv: c[4]!, first: Number(rest[2]), last: Number(rest[3]) };
+  }
+  throw new Error(`Edge "${record[0]}" has no pcurve on surface ${surfaceIndex}`);
+}
+
 /** Surfaces section: "1 o n x y" (plane) or "2 o z x y r" (cylinder). */
 function readSurfaces(lines: readonly string[]): number[][] {
   const at = lines.findIndex((l) => l.startsWith('Surfaces '));
@@ -218,10 +251,11 @@ export function rootType(topology: Topology): string | undefined {
  *   (1/2)[c x (P(t1) - P(t0)) + r^2 (t1 - t0)(x x y)] (pi r^2 (x x y) for a full circle), negated
  *   when reversed. The area vector must also point along the surface's own normal (times the
  *   face orientation) — a boundary that disagrees with its surface throws;
- * - a cylinder face over u in [u0, u1], v in [v0, v1] (from its circle/arc edges) contributes
- *   +-r (v1 - v0) [O . E + r (u1 - u0)] / 3, E = x (sin u1 - sin u0) - y (cos u1 - cos u0): + when
- *   its natural normal points away from the axis (direct frame, y = axis x x), - when it points
- *   at it (+-2 pi r^2 h / 3 for a full cylinder).
+ * - a cylinder face contributes +-(1/3) of the boundary integral of F(u) dv over its pcurves,
+ *   F(u) = r O . (x sin u - y cos u) + r^2 u (Green's theorem on r (O . rho(u) + r) du dv): + when
+ *   its natural normal points away from the axis (direct frame, y = axis x x), - when it points at
+ *   it. For a rectangle in (u, v) that is +-r (v1 - v0) [O . E + r (u1 - u0)] / 3,
+ *   E = x (sin u1 - sin u0) - y (cos u1 - cos u0) (+-2 pi r^2 h / 3 for a full cylinder).
  * An outward-oriented solid comes out positive, an inside-out one negative, and a wrongly oriented
  * hole adds area instead of removing it, so this checks orientation as well as geometry. Only for
  * line/circle edges, plane/cylinder faces and unlocated vertices (what this library writes).
@@ -230,6 +264,7 @@ export function solidVolume(topology: Topology, brep: string): number {
   const lines = brep.split('\n');
   const curves = readCurves(lines);
   const surfaces = readSurfaces(lines);
+  const curve2ds = readCurve2ds(lines);
   const at = (position: number) => topology.shapes[position - 1]!;
   const point = (position: number): Vec => at(position).lines[2]!.trim().split(/\s+/).map(Number) as Vec;
   const sign = (orientation: string) => (orientation === '-' ? -1 : 1);
@@ -250,20 +285,28 @@ export function solidVolume(topology: Topology, brep: string): number {
         const [z, x, y, r] = [surface.slice(4, 7), surface.slice(7, 10), surface.slice(10, 13), surface[13]!];
         const origin = surface.slice(1, 4);
         const direct = dot(cross(z, x), y) > 0;
-        // The face's (u, v) extent, from its circle/arc edges (parameter = u, centre height = v).
-        let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
+        // Green's theorem in (u, v): the integral of r (O . rho(u) + r) du dv over the face is the
+        // boundary integral of F(u) dv, F(u) = r O . (x sin u - y cos u) + r^2 u. Only pcurves
+        // running along v (lines along the axis) contribute; circles (v constant) don't.
+        const F = (u: number) =>
+          r *
+            dot(
+              origin,
+              [0, 1, 2].map((k) => x[k]! * Math.sin(u) - y[k]! * Math.cos(u)),
+            ) +
+          r * r * u;
+        const surfaceIndex = Number(face.lines[1]!.trim().split(/\s+/)[2]);
+        let integral = 0;
         for (const wireRef of face.children) {
           for (const edgeRef of at(wireRef.position).children) {
-            const fields = at(edgeRef.position).lines[2]!.trim().split(/\s+/).map(Number);
-            const curve = curves[fields[1]! - 1]!;
-            if (curve.type !== 2) continue;
-            const v = dot(sub(curve.nums.slice(1, 4), origin), z);
-            [u0, u1] = [Math.min(u0, fields[3]!), Math.max(u1, fields[4]!)];
-            [v0, v1] = [Math.min(v0, v), Math.max(v1, v)];
+            const occurrence = sign(wireRef.orientation) * sign(edgeRef.orientation);
+            const pcurve = pcurveOn(at(edgeRef.position).lines, surfaceIndex, occurrence, curve2ds);
+            if (Math.abs(pcurve.dv) < 1e-12) continue;
+            if (Math.abs(pcurve.du) > 1e-12) throw new Error(`Fa #${face.position}: slanted pcurve on a cylinder`);
+            integral += F(pcurve.u) * pcurve.dv * (pcurve.last - pcurve.first) * occurrence;
           }
         }
-        const e = [0, 1, 2].map((k) => x[k]! * (Math.sin(u1) - Math.sin(u0)) - y[k]! * (Math.cos(u1) - Math.cos(u0)));
-        volume += (faceSign * (direct ? 1 : -1) * r * (v1 - v0) * (dot(origin, e) + r * (u1 - u0))) / 3;
+        volume += (faceSign * (direct ? 1 : -1) * integral) / 3;
         continue;
       }
       const area: Vec = [0, 0, 0];

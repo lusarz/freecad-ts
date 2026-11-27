@@ -358,6 +358,89 @@ Checked in `tests/freecad-open.test.ts`: the body lands at FreeCAD's own boundin
 placement, features stay local, and FreeCAD's rebuild gives the same volume and bounding box for
 a skewed placement too.
 
+## Features on several planes and cuts through the outline: `feature-solid.ts` (2026-11-27)
+
+Requested by rc-car: Pockets and Pads on another standard plane than the base Pad (a bearing
+bore along X through a boss under an XY plate, a motor channel with snap lips, a one-piece
+steering knuckle, notches in tray walls), and loops touching or crossing the solid's outline (an
+open notch or slot, a boss overhanging the edge) or overlapping earlier features. `CutPrism`'s
+1D height intervals can't express any of that, and the user chose (over adding an OCCT-WASM
+kernel) to extend the hand-written approach. `src/brep/feature-solid.ts` is the result: a
+**boundary evaluator for an ordered list of extruded features**, restricted so that every
+intersection curve is a line or a circle — exactly the edge kinds `solid.ts` already writes.
+
+**Model.** Each feature is the region of its sketch loops (even-odd: a loop inside another is a
+hole, as FreeCAD makes faces from nested wires) in its plane's frame, extruded over [from, to]
+along the frame's z (`ThroughAll` = infinite; geometry is clamped to the bounding box of all
+padded material plus a margin, and a clamped end gets no cap). Whether a point is inside the
+solid is evaluated directly: walk the features in order, a Pad sets "inside", a Pocket clears it.
+
+**Boundary evaluation.** The solid's boundary lies on the features' own faces (caps, flat walls,
+round walls), so:
+1. collect the distinct carrier surfaces — planes and cylinders, merged when two features'
+   faces lie on the same one (a boss's bottom on the plate's top, a seat's wall continuing a
+   hole of the same radius);
+2. on each **plane**, intersect every other feature face with it (plane ∩ plane = line;
+   cylinder ∩ plane = a circle when the plane is square to the axis, lines when parallel to it),
+   clip each curve to that face's extent, and split the plane into a 2D arrangement of those
+   lines and arcs (`src/math/arrangement.ts`);
+3. on each **cylinder**, everything crossing it can only be a circle around it or a line along
+   it, so its pieces are the cells of an angle × height grid;
+4. probe each piece: material on exactly one side keeps it, facing away from the material; both
+   sides or neither drops it (it's inside the solid, or in empty space);
+5. merge neighbouring kept pieces on one surface into faces (a plane's by tracing its boundary
+   edges into wires, outer counter-clockwise about the outward normal, holes clockwise; a
+   cylinder's by unrolling each connected group of cells into a strip and tracing that), then
+   match edges between faces, split each edge wherever another face's vertex lies on it (the two
+   faces along an edge may have been split differently), rejoin edges at vertices where nothing
+   else meets, and hand the shell to `buildSolidBrep`, which re-checks it.
+
+Things that turned out to matter:
+- **Probe deep inside each piece, not next to its edge.** Where a cylinder touches a plane
+  tangentially (a slot's straight side runs into its round end), the cylinder is only ~d²/2r
+  off the plane at distance d from the contact line. A probe 1e-5 beside the edge and 1e-5 off
+  the plane landed inside the cylinder and read empty space as material (the first version
+  failed every slot this way). Plane pieces are probed from the edge midpoint half way to the
+  nearest other edge, cylinder cells at their centre, with the offset off the surface scaled to
+  that depth (d²/100, at least 2e-7 — above the 1e-7 the loop tests treat as "on the loop").
+- **Cylinder seams.** A cylinder face that doesn't wrap round is unrolled from a grid line it
+  doesn't cross, so it needs no seam. One that wraps (a bore, a tube wall) gets its seam through
+  the middle of a column whose cells form one run of rows — a tube with windows through both
+  walls has no grid line every row crosses, so a seam on a grid line would leave an opening on it.
+  The face's `xDir` is the seam's angle, and every circle or arc on that face is parameterized in
+  its frame (`solid.ts` checks this).
+- **Edge matching needs splitting and rejoining.** A full circle on a plane gets its vertex at
+  the plane's angle 0, the same circle on a cylinder at the seam; both are split at both
+  vertices, then rejoined at the plane's vertex (degree 2), leaving one closed circle at the
+  seam vertex, as `solid.ts` requires.
+
+What it rejects (RangeError, with which features):
+- two surfaces meeting along a curve that isn't a line or a circle: a round wall crossed by a
+  plane at an angle (an ellipse) or by a round wall on a non-parallel axis — e.g. **a radial set
+  screw hole into a round hub**. Detected by sampling the would-be curve inside both faces. (A set
+  screw from a milled flat onto a D-bore's flat is fine: both ends are circles on planes.)
+- a round wall touching another face tangentially where neither face ends there (a round pocket
+  tangent to the outline, two round pockets touching): material of zero thickness along a line,
+  faces touching without sharing an edge;
+- material touching only along an edge (non-manifold);
+- more than one shell: an enclosed void (a shell with negative volume) or separate pieces (a
+  floating boss, a cut slicing the solid in two — FreeCAD's PartDesign needs one solid);
+- in `Body`, a feature that doesn't change the volume ("adds nothing" / "misses the solid").
+
+**How `Body` uses it.** `CutPrism` still builds every solid it can (same plane, loops nested or
+apart): its output is the one verified so far, and rc-car's parts didn't change. Anything it
+rejects, and everything after the first feature it can't express, goes to `buildFeatureSolid`.
+
+**Verified.** `tests/brep/feature-solid.test.ts`: agreement with `cutPrismVolume` on `CutPrism`
+cases on all three planes, then notches, open slots, overlapping cuts, overhangs, ring bosses, a
+window through a tube, a groove through rounded corners, the D-flat set screw and the rc-car
+cases, each checked through `readTopology` (references, closed wires) and `solidVolume` (read
+back from the BRep; its cylinder term is now Green's theorem over the edges' pcurves, since
+cylinder faces are no longer (u, v) rectangles). `tests/freecad-open.test.ts` opens the same
+shapes in FreeCAD 1.1.4: every stored shape valid, one solid, nothing `Touched`, every object
+`Up-to-date` after a forced recompute, and the **symmetric difference between the stored and the
+rebuilt solid is 0** (new in the probe: `stored.cut(rebuilt).Volume + rebuilt.cut(stored).Volume`).
+
 ## Sketcher geometry and constraints — real format, grounded by example
 
 `Sketcher::SketchObject`'s `Geometry` (`Part::PropertyGeometryList`) and `Constraints`

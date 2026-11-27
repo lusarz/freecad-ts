@@ -55,10 +55,20 @@ important finding" first if you haven't.
 - **Done (2026-11-27)**: **Body placement** — `addBody({ placement })` (with
   `rotationFromAxisAngle`) positions a whole Body; everything inside stays body-local, as in a real
   file. See `geometry-and-brep.md`, "Body placement". (No `App::Part` grouping yet.)
+- **Done (2026-11-27)**: **features on other planes, and loops touching or crossing the
+  outline** (requested by rc-car) — Pockets and Pads on any standard plane after the first Pad
+  (a bore along X through a boss under an XY plate, a channel with snap lips, notches through
+  walls), open notches and slots, overlapping cuts, bosses overhanging the edge, ring-shaped
+  sketches after the first Pad. Built by `src/brep/feature-solid.ts` (boundary evaluation, no
+  kernel) whenever `CutPrism` can't; every place two feature surfaces meet must be a line or a
+  circle, so a round wall crossed at an angle (a radial set screw into a round hub) is rejected.
+  See `geometry-and-brep.md`, "Features on several planes". Verified in `freecadcmd` with the
+  stored and rebuilt solids' symmetric difference = 0.
 - **Not done**: any other object type (`Part::Cylinder`, general booleans, splines/ellipses in
-  a sketch, sketch constraints for arcs/circles, features on another plane than the first pad, a boss reaching outside
-  the first pad's outline, ring-shaped (nested-loop) sketches after the first pad, or
-  partly overlapping/touching cuts), no
+  a sketch, sketch constraints for arcs/circles, intersections that are neither lines nor
+  circles — a hole meeting a round wall at an angle, a tangent contact in the middle of a face —
+  features on a datum plane or face that isn't a standard plane, Pad/Pocket `Reversed`,
+  `Midplane` or `TwoLengths`), no
   `GuiDocument.xml`, no dependency graph
   (`Dependencies="0"` always, relying on callers adding objects in a valid order — Body/Sketch/Pad
   maintain this themselves by construction).

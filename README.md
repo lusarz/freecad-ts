@@ -5,8 +5,8 @@ natively — not just a neutral-format exporter (STEP/IGES), but a writer of Fre
 zip+XML project format.
 
 **Status**: early. `Part::Box` works end to end, and so does a FreeCAD-like sketch-then-pad
-workflow (straight-edge and full-circle profiles; one pad per body, then pockets along its
-axis) — both have
+workflow (lines, arcs and circles; a first pad per body, then pockets and further pads on any
+standard plane — X, Y or Z — that may cross the outline and each other) — both have
 geometry verified
 against real FreeCAD output, byte-for-byte where a real file exists to check against
 (`Part::Box`) and numerically where it doesn't (the general prism/wire writers the sketch/pad
@@ -58,11 +58,21 @@ body.pocket(slots, { throughAll: true });
 
 // Nested cuts: a bearing seat with an axle hole through its floor.
 const seat = body.newSketch('XY_Plane', { offset: 10 });
-seat.addCircle({ x: 20, y: 10 }, 5);
+seat.addCircle({ x: 20, y: 10 }, 4);
 body.pocket(seat, { length: 4 });
 const axle = body.newSketch('XY_Plane', { offset: 10 });
 axle.addCircle({ x: 20, y: 10 }, 1.5);
 body.pocket(axle, { throughAll: true });
+
+// Other planes: a bore along X through the block, from a sketch on YZ_Plane at x = 40.
+const bore = body.newSketch('YZ_Plane', { offset: 40 });
+bore.addCircle({ x: 10, y: 3 }, 1.5);
+body.pocket(bore, { length: 12 });
+
+// Loops may cross the outline: an open notch in the edge.
+const notch = body.newSketch('XY_Plane', { offset: 10 });
+notch.addRectangle(18, -1, 4, 4);
+body.pocket(notch, { length: 3 });
 
 await saveFCStd(doc, 'my-part.FCStd');
 ```

@@ -435,4 +435,83 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       close(shape(name).recomputed.bbox, shape(name).bbox!, `${name} recomputed bbox`);
     }
   }, 180_000);
+
+  it('loads bosses (later pads) that FreeCAD rebuilds the same', async () => {
+    const doc = new FreeCADDocument({ label: 'Boss test' });
+    const PI = Math.PI;
+
+    // XY: 40x30x3 plate...
+    const plate = doc.addBody();
+    const base = plate.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 40, 30);
+    plate.pad(base, { length: 3 });
+    // ...a round standoff boss with an M3 hole through it and the plate...
+    const standoff = plate.newSketch('XY_Plane', { offset: 3 });
+    standoff.addCircle({ x: 8, y: 8 }, 3.5);
+    plate.pad(standoff, { length: 6 });
+    const hole = plate.newSketch('XY_Plane', { offset: 9 });
+    hole.addCircle({ x: 8, y: 8 }, 1.6);
+    plate.pocket(hole, { throughAll: true });
+    // ...a square rib under the plate (negative offset)...
+    const rib = plate.newSketch('XY_Plane', { offset: -2 });
+    rib.addRectangle(15, 2, 20, 4);
+    plate.pad(rib, { length: 2 });
+    // ...a seat with a boss rising from its floor (a locating pin)...
+    const seat = plate.newSketch('XY_Plane', { offset: 3 });
+    seat.addRectangle(20, 14, 12, 12);
+    plate.pocket(seat, { length: 2 });
+    const pin = plate.newSketch('XY_Plane', { offset: 1 });
+    pin.addCircle({ x: 26, y: 20 }, 1);
+    plate.pad(pin, { length: 5 });
+    // ...and stacked bosses.
+    const step1 = plate.newSketch('XY_Plane', { offset: 3 });
+    step1.addCircle({ x: 8, y: 22 }, 4);
+    plate.pad(step1, { length: 2 });
+    const step2 = plate.newSketch('XY_Plane', { offset: 5 });
+    step2.addCircle({ x: 8, y: 22 }, 2);
+    plate.pad(step2, { length: 2 });
+
+    // XZ: a round flange with a square boss on its face.
+    const flange = doc.addBody();
+    const flangeBase = flange.newSketch('XZ_Plane');
+    flangeBase.addCircle({ x: 0, y: 0 }, 10);
+    flange.pad(flangeBase, { length: 2 });
+    const lug = flange.newSketch('XZ_Plane', { offset: 2 });
+    lug.addRectangle(-3, -3, 6, 6);
+    flange.pad(lug, { length: 4 });
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    const v = [40 * 30 * 3];
+    v.push(v.at(-1)! + 12.25 * PI * 6); // standoff
+    v.push(v.at(-1)! - 2.56 * PI * 9); // hole through standoff and plate
+    v.push(v.at(-1)! + 80 * 2); // rib below
+    v.push(v.at(-1)! - 144 * 2); // seat
+    v.push(v.at(-1)! + PI * (6 - 1)); // pin: z 1..6, the seat region had material z 0..1
+    v.push(v.at(-1)! + 16 * PI * 2); // step 1
+    v.push(v.at(-1)! + 4 * PI * 2); // step 2
+    const expected = [
+      ['Pad', v[0]!],
+      ['Pad001', v[1]!],
+      ['Pocket', v[2]!],
+      ['Pad002', v[3]!],
+      ['Pocket001', v[4]!],
+      ['Pad003', v[5]!],
+      ['Pad004', v[6]!],
+      ['Pad005', v[7]!],
+      ['Body', v[7]!],
+      ['Pad006', 100 * PI * 2],
+      ['Pad007', 100 * PI * 2 + 36 * 4],
+    ] as const;
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+      shape.bbox!.forEach((b, k) =>
+        expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6),
+      );
+    }
+  }, 180_000);
 });

@@ -10,14 +10,14 @@ format like STEP. **Current scope**: `FreeCADDocument.addBox()` (`Part::Box`), a
 sketch-then-pad workflow — `addBody({ placement? })` → `body.newSketch(planeName)` → `sketch.addRectangle(...)`
 → `body.pad(sketch, { length })` → `body.pocket(sketch2, { length } | { throughAll })` —
 sketch loops are straight-edged polygons or full circles (`addCircle`; no arcs), several per sketch,
-with an optional `offset`; one Pad per Body
-followed by any number of Pockets along its axis, which may nest (`src/brep/cut-prism.ts` has the
-rules). All
+with an optional `offset`; a first Pad per Body
+followed by any number of Pockets and further Pads (bosses) along its axis, in any order, which may
+nest (`src/brep/cut-prism.ts` has the rules). All
 of it is tested, including geometry verified against real FreeCAD output where a real file exists
 to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and numerically where it
 doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,
 `wire.test.ts`, `cut-prism.test.ts`). **Still missing**: any other object type, `GuiDocument.xml`,
-arcs, a second Pad or any cut a real boolean would be needed for. The FreeCAD open test forces a
+arcs, features on another plane, or anything else a real boolean would be needed for. The FreeCAD open test forces a
 full rebuild and requires every object `Up-to-date` afterwards — a failed rebuild keeps the old
 shape, which once hid a real bug. Generated files **do** open in a real FreeCAD 1.1.4 headless
 (`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI has been checked

@@ -1,9 +1,9 @@
-import { buildCutPrismBrep, type CutPrism, type PrismCut } from '../brep/cut-prism.js';
+import { buildCutPrismBrep, type CutPrism, type PrismStep } from '../brep/cut-prism.js';
 import { placeBrepRoot } from '../brep/format.js';
 import { buildWiresBrep } from '../brep/wire.js';
 import { IDENTITY_PLACEMENT, transformPoint, type Placement } from '../math/placement.js';
 import { simplePolygonProblem } from '../math/polygon.js';
-import { loopArea, type ProfileLoop } from '../math/profile.js';
+import { loopArea, loopStrictlyInside, type ProfileLoop } from '../math/profile.js';
 import type { Vector2 } from '../math/vector2.js';
 import {
   isSketchCircle,
@@ -267,26 +267,29 @@ export class Sketch implements ObjectBuilder {
  * A `PartDesign::Body` handle — created via `FreeCADDocument.addBody()`, which also auto-creates
  * its `App::Origin` and standard datum planes, mirroring FreeCAD's own behaviour.
  *
- * Current scope (docs/implementation-strategy.md): one `pad()` first, then any number of
- * `pocket()`s, each feature building on the previous one (`BaseFeature`) and becoming the new
- * `Tip`. FreeCAD never recomputes on open, so each feature's resulting solid is written here,
- * without a boolean kernel; that only works for the shapes `CutPrism` (src/brep/cut-prism.ts)
- * can build directly:
- * - every pocket sketch is on the same standard plane as the pad's (any offset), so all cuts run
- *   along the pad's axis;
- * - each pocket loop lies strictly inside the pad's outline, and relative to every other cut (a
- *   pad's inner loops, earlier pockets, the same sketch's other loops) it is either strictly
- *   inside, strictly around, or fully apart — never touching or partly overlapping. Nesting gives
- *   a bearing seat with an axle hole through its floor, or a counterbore;
- * - inside each loop, what's left must be one solid layer: a cut can't leave material both above
- *   and below it (an enclosed void), and must remove something.
+ * Current scope (docs/implementation-strategy.md): a first `pad()` (the base), then any number of
+ * `pocket()`s and further `pad()`s (bosses) in any order, each feature building on the previous
+ * one (`BaseFeature`) and becoming the new `Tip`. FreeCAD never recomputes on open, so each
+ * feature's resulting solid is written here, without a boolean kernel; that only works for the
+ * shapes `CutPrism` (src/brep/cut-prism.ts) can build directly:
+ * - every sketch after the base pad's is on the same standard plane (any offset), so everything
+ *   runs along the base pad's axis;
+ * - each of its loops lies strictly inside the base pad's outline, and relative to every other
+ *   loop (the base pad's inner loops, earlier features, the same sketch's other loops) it is
+ *   either strictly inside, strictly around, or fully apart — never touching or partly
+ *   overlapping. Nesting gives a bearing seat with an axle hole through its floor, a counterbore,
+ *   a hole through a boss. Loops nested inside each other *in one sketch* (a ring) aren't
+ *   supported after the base pad: pad or pocket the inner loop as a separate feature;
+ * - inside each loop, what's left must be one solid layer, attached to the material around it:
+ *   no enclosed void, no boss floating off the surface or standing in a through hole; and every
+ *   feature must change something.
  * Anything else throws instead of writing a file whose stored shape is wrong.
  */
 export class Body implements ObjectBuilder {
   private readonly groupMembers: string[] = [];
   private tipName: string | undefined;
   private tipShapeBrep: string | undefined;
-  /** The current solid (pad plus pockets so far), in the pad sketch plane's frame. */
+  /** The current solid (base pad plus later features so far), in the base sketch plane's frame. */
   private solid: (CutPrism & { readonly plane: StandardPlaneName }) | undefined;
 
   constructor(
@@ -330,19 +333,30 @@ export class Body implements ObjectBuilder {
   }
 
   /** Extrudes `sketch`'s profile by `options.length` along the sketch plane's normal, adding a
-   * `PartDesign::Pad` to this Body and making it the Body's new `Tip`. The sketch's largest loop
-   * is the outline; any other loops must lie strictly inside it, not touching each other, and
-   * become through-holes. The pad must be the Body's first feature. */
+   * `PartDesign::Pad` to this Body and making it the Body's new `Tip`.
+   *
+   * The first pad is the base: the sketch's largest loop is the outline; any other loops must lie
+   * strictly inside it, not touching each other, and become through-holes. A later pad adds
+   * material (a boss): each loop is extruded from the sketch's offset and fused on — sketch it on
+   * the solid's surface (e.g. `offset` = the base pad's length) or inside it; see the class doc
+   * comment for the rules. */
   pad(sketch: Sketch, options: PadOptions): string {
-    if (this.solid) {
-      throw new Error(
-        `Body "${this.name}" already has a Pad. Only one Pad per Body is supported, as its ` +
-          'first feature; add cuts with pocket() — see docs/implementation-strategy.md.',
-      );
-    }
     this.checkOwnSketch(sketch);
     if (!(options.length > 0)) {
       throw new RangeError(`Pad length must be positive (got ${options.length})`);
+    }
+    if (this.solid) {
+      const steps: PrismStep[] = this.laterFeatureLoops(sketch, 'pad').map((loop) => ({
+        loop,
+        from: sketch.offset,
+        to: sketch.offset + options.length,
+        kind: 'add',
+      }));
+      const solid = { ...this.solid, steps: [...this.solid.steps, ...steps] };
+      const brep = this.buildSolid(solid, `Can't pad sketch "${sketch.name}"`);
+      const name = this.addPadFeature(sketch, options, brep, this.tipName!);
+      this.solid = solid;
+      return name;
     }
 
     const loops = sketch.getLoops();
@@ -356,12 +370,17 @@ export class Body implements ObjectBuilder {
       outer: loops[outerIndex]!,
       bottom: sketch.offset,
       top: sketch.offset + options.length,
-      cuts: loops
+      steps: loops
         .filter((_, i) => i !== outerIndex)
         .map((loop) => ({ loop, from: -Infinity, to: Infinity })),
     };
     const brep = this.buildSolid(solid, `Can't pad sketch "${sketch.name}"`);
+    const name = this.addPadFeature(sketch, options, brep, '');
+    this.solid = solid;
+    return name;
+  }
 
+  private addPadFeature(sketch: Sketch, options: PadOptions, brep: string, base: string): string {
     const name = this.context.allocateName(options.name, 'Pad');
     this.addFeature(name, 'PartDesign::Pad', brep, [
       { name: 'Label', value: { kind: 'App::PropertyString', value: options.label ?? name } },
@@ -370,10 +389,34 @@ export class Body implements ObjectBuilder {
       { name: 'Type', value: { kind: 'App::PropertyEnumeration', value: 0 } }, // Length
       { name: 'Midplane', value: { kind: 'App::PropertyBool', value: false } },
       { name: 'Reversed', value: { kind: 'App::PropertyBool', value: false } },
-      { name: 'BaseFeature', value: { kind: 'App::PropertyLink', value: '' } },
+      { name: 'BaseFeature', value: { kind: 'App::PropertyLink', value: base } },
     ]);
-    this.solid = solid;
     return name;
+  }
+
+  /** A later feature's loops, after checking its sketch is on the base pad's plane and has no
+   * loop inside another (FreeCAD would make a ring of those; one feature per loop here). */
+  private laterFeatureLoops(sketch: Sketch, what: 'pad' | 'pocket'): readonly ProfileLoop[] {
+    const plane = this.solid!.plane;
+    if (sketch.plane !== plane) {
+      throw new Error(
+        `Can't ${what} sketch "${sketch.name}" on ${sketch.plane}: after the first pad, sketches ` +
+          `must be on the same plane as the Body's first pad (${plane}), at any offset`,
+      );
+    }
+    const loops = sketch.getLoops();
+    loops.forEach((a, i) =>
+      loops.forEach((b, j) => {
+        if (i !== j && loopStrictlyInside(a, b)) {
+          throw new Error(
+            `Can't ${what} sketch "${sketch.name}": its loop ${i} lies inside its loop ${j} ` +
+              `(FreeCAD would make a ring). ${what === 'pad' ? 'Pad' : 'Pocket'} the outer loop, ` +
+              'then add the inner one as its own feature.',
+          );
+        }
+      }),
+    );
+    return loops;
   }
 
   /** Cuts `sketch`'s loops out of the Body's solid, from the sketch plane against its normal —
@@ -384,12 +427,7 @@ export class Body implements ObjectBuilder {
       throw new Error(`Body "${this.name}" has nothing to pocket yet: pad() a sketch first`);
     }
     this.checkOwnSketch(sketch);
-    if (sketch.plane !== this.solid.plane) {
-      throw new Error(
-        `Can't pocket sketch "${sketch.name}" on ${sketch.plane}: pockets must be sketched on ` +
-          `the same plane as the Body's pad (${this.solid.plane}), at any offset`,
-      );
-    }
+    const loops = this.laterFeatureLoops(sketch, 'pocket');
     const throughAll = options.throughAll === true;
     if (throughAll === (options.length !== undefined)) {
       throw new Error('Pass exactly one of pocket length and throughAll');
@@ -400,8 +438,8 @@ export class Body implements ObjectBuilder {
 
     const to = sketch.offset;
     const from = throughAll ? -Infinity : to - options.length!;
-    const cuts: PrismCut[] = sketch.getLoops().map((loop) => ({ loop, from, to }));
-    const solid = { ...this.solid, cuts: [...this.solid.cuts, ...cuts] };
+    const steps: PrismStep[] = loops.map((loop) => ({ loop, from, to }));
+    const solid = { ...this.solid, steps: [...this.solid.steps, ...steps] };
     const brep = this.buildSolid(solid, `Can't pocket sketch "${sketch.name}"`);
 
     const name = this.context.allocateName(options.name, 'Pocket');

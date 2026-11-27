@@ -10,31 +10,34 @@ import type { Vector3 } from '../math/vector3.js';
 import { buildSolidBrep, type SolidEdge, type SolidEdgeUse, type SolidFace } from './solid.js';
 
 /**
- * A straight cut through part of a `CutPrism`: the region inside `loop`, between heights `from`
- * and `to` along the prism's axis (either may be infinite).
+ * One feature step on a `CutPrism`, applied in order: the region inside `loop`, between heights
+ * `from` and `to` along the prism's axis (either may be infinite), is cut away (`'cut'`, the
+ * default — a Pocket, or a pad sketch's inner loop) or filled in (`'add'` — a later Pad: a boss).
  */
-export interface PrismCut {
+export interface PrismStep {
   readonly loop: ProfileLoop;
   readonly from: number;
   readonly to: number;
+  readonly kind?: 'cut' | 'add';
 }
 
 /**
- * A right prism with straight cuts along its own axis, all described in one sketch-plane frame:
- * `outer` extruded from height `bottom` to `top` along the frame's local +Z, minus every cut.
- * Loops are straight-edged polygons or full circles (a round outline makes a cylinder, a round
- * cut a round hole or recess).
+ * A right prism changed by straight steps along its own axis, all described in one sketch-plane
+ * frame: `outer` extruded from height `bottom` to `top` along the frame's local +Z (the base
+ * Pad), then each of `steps` in order. Loops are straight-edged polygons or full circles.
  *
  * This is the whole geometry model behind `Body.pad()` + `Body.pocket()`. It is deliberately
  * narrow, because without a boolean kernel the result has to be built directly (see
  * docs/implementation-strategy.md):
- * - every cut loop lies strictly inside `outer`, and any two cut loops are either strictly nested
- *   (one inside the other, not touching — a bearing seat with an axle hole through its floor, a
- *   counterbore) or share no point at all;
- * - the loops form a tree (each cut's parent is the smallest loop around it), and each region of
- *   it — a loop minus the loops directly inside it — keeps a single interval of material: its
- *   parent's minus the cut's height range. A cut that would leave material above *and* below its
- *   range (an enclosed void), or that removes nothing, throws.
+ * - every step's loop lies strictly inside `outer`, and any two step loops are either strictly
+ *   nested (one inside the other, not touching — a bearing seat with an axle hole through its
+ *   floor, a boss with a hole) or share no point at all;
+ * - the loops form a tree (each step's parent is the smallest loop around it). A region of it —
+ *   a loop minus the loops directly inside it — gets its material by applying, in order, every
+ *   step whose loop contains it. Afterwards each region must hold one interval of material or
+ *   none (two would mean an enclosed void, or a boss floating off the surface), and a region's
+ *   material must overlap its parent region's by a positive height (no islands, nothing joined
+ *   only along an edge). Every step must change something.
  */
 export interface CutPrism {
   /** The sketch plane's placement (without any sketch offset): heights are along its local +Z. */
@@ -42,15 +45,16 @@ export interface CutPrism {
   readonly outer: ProfileLoop;
   readonly bottom: number;
   readonly top: number;
-  readonly cuts: readonly PrismCut[];
+  readonly steps: readonly PrismStep[];
 }
 
 const EPSILON = 1e-9;
 
-/** Material along the axis inside one region: [lo, hi], or `undefined` when cut away entirely. */
+/** Material along the axis inside one region: [lo, hi], or `undefined` when there is none. */
 type Interval = { readonly lo: number; readonly hi: number } | undefined;
+type Intervals = readonly { readonly lo: number; readonly hi: number }[];
 
-/** The containment tree: node 0 is the outline, node i + 1 is cut i. */
+/** The containment tree: node 0 is the outline, node i + 1 is step i. */
 export interface CutPrismRegions {
   readonly loops: readonly ProfileLoop[];
   /** `parent[i]` for i >= 1; `parent[0]` is -1. */
@@ -58,6 +62,31 @@ export interface CutPrismRegions {
   readonly children: readonly (readonly number[])[];
   /** Each region's material (the loop minus its children's loops). */
   readonly material: readonly Interval[];
+}
+
+function union(set: Intervals, lo: number, hi: number): Intervals {
+  const all = [...set, { lo, hi }].sort((a, b) => a.lo - b.lo);
+  const merged: { lo: number; hi: number }[] = [];
+  for (const iv of all) {
+    const last = merged[merged.length - 1];
+    if (last && iv.lo <= last.hi + EPSILON) last.hi = Math.max(last.hi, iv.hi);
+    else merged.push({ ...iv });
+  }
+  return merged;
+}
+
+function subtract(set: Intervals, lo: number, hi: number): Intervals {
+  return set.flatMap((iv) => {
+    if (hi <= iv.lo + EPSILON || lo >= iv.hi - EPSILON) return [iv]; // no overlap
+    const parts = [];
+    if (lo - iv.lo > EPSILON) parts.push({ lo: iv.lo, hi: lo });
+    if (iv.hi - hi > EPSILON) parts.push({ lo: hi, hi: iv.hi });
+    return parts;
+  });
+}
+
+function sameIntervals(a: Intervals, b: Intervals): boolean {
+  return a.length === b.length && a.every((iv, k) => iv.lo === b[k]!.lo && iv.hi === b[k]!.hi);
 }
 
 /** Builds the containment tree and each region's material, checking the model's rules. */
@@ -70,14 +99,19 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
   if (prism.outer.kind === 'circle' && !(prism.outer.radius > EPSILON)) {
     throw new RangeError('A circle needs a positive radius');
   }
-  const loops = [prism.outer, ...prism.cuts.map((c) => c.loop)].map(normalizeLoop);
+  const steps = prism.steps;
+  const loops = [prism.outer, ...steps.map((s) => s.loop)].map(normalizeLoop);
   const count = loops.length;
+  const label = (i: number): string => {
+    const step = steps[i]!;
+    return `${step.kind === 'add' ? 'Pad step' : 'Cut'} ${i} (heights ${step.from}..${step.to})`;
+  };
 
-  prism.cuts.forEach((cut, i) => {
-    if (!loopStrictlyInside(cut.loop, prism.outer)) {
+  steps.forEach((step, i) => {
+    if (!loopStrictlyInside(step.loop, prism.outer)) {
       throw new RangeError(
-        `Cut ${i}'s profile must lie strictly inside the solid's outline (touching its edge ` +
-          "isn't supported)",
+        `${label(i)}: its profile must lie strictly inside the solid's outline (touching or ` +
+          "crossing its edge isn't supported)",
       );
     }
   });
@@ -89,8 +123,8 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
       else if (loopStrictlyInside(loops[b]!, loops[a]!)) inside[b]![a] = true;
       else if (!loopsDisjoint(loops[a]!, loops[b]!)) {
         throw new RangeError(
-          `Cuts ${a - 1} and ${b - 1} overlap or touch in the sketch plane; cuts must be fully ` +
-            'apart or one strictly inside the other',
+          `Steps ${a - 1} and ${b - 1} overlap or touch in the sketch plane; profiles must be ` +
+            'fully apart or one strictly inside the other',
         );
       }
     }
@@ -105,35 +139,72 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
     return best;
   });
   const children = loops.map((_, i) => parent.flatMap((p, c) => (p === i ? [c] : [])));
+  const chain = (i: number): Set<number> => {
+    const nodes = new Set<number>();
+    for (let k = i; k >= 0; k = parent[k]!) nodes.add(k);
+    return nodes;
+  };
+  const subtree = (i: number): number[] => {
+    const nodes = [i];
+    for (let k = 0; k < nodes.length; k++) nodes.push(...children[nodes[k]!]!);
+    return nodes;
+  };
 
-  // Material, parents before children (depth order).
-  const material: Interval[] = new Array<Interval>(count);
-  material[0] = { lo: prism.bottom, hi: prism.top };
-  const order = [0];
-  for (let k = 0; k < order.length; k++) order.push(...children[order[k]!]!);
-  for (const i of order.slice(1)) {
-    const cut = prism.cuts[i - 1]!;
-    const base = material[parent[i]!];
-    const what = `Cut ${i - 1} (heights ${cut.from}..${cut.to})`;
-    if (!base || cut.to - base.lo <= EPSILON || base.hi - cut.from <= EPSILON) {
+  /** Region i's material after the base pad and every step up to `upTo` (exclusive) except
+   * `skip`, applied in order. */
+  const evaluate = (i: number, upTo: number, skip = -1): Intervals => {
+    const around = chain(i);
+    let set: Intervals = [{ lo: prism.bottom, hi: prism.top }];
+    for (let s = 0; s < upTo; s++) {
+      if (s === skip || !around.has(s + 1)) continue;
+      const { from, to } = steps[s]!;
+      set = steps[s]!.kind === 'add' ? union(set, from, to) : subtract(set, from, to);
+    }
+    return set;
+  };
+
+  // Every step must change something inside its loop.
+  steps.forEach((step, s) => {
+    const nodes = subtree(s + 1);
+    const changed = nodes.some(
+      (i) => !sameIntervals(evaluate(i, steps.length), evaluate(i, steps.length, s)),
+    );
+    if (!changed) {
+      const before = nodes.map((i) => evaluate(i, s));
       throw new RangeError(
-        `${what} misses the solid there: no material left inside its profile ` +
-          (base ? `(${base.lo}..${base.hi})` : '(already cut through)'),
+        step.kind === 'add'
+          ? `${label(s)} adds nothing: the solid already fills that height range there`
+          : `${label(s)} misses the solid there: no material left inside its profile ` +
+              (before.every((set) => set.length === 0) ? '(already cut through)' : ''),
       );
     }
-    const keepsBelow = cut.from - base.lo > EPSILON;
-    const keepsAbove = base.hi - cut.to > EPSILON;
-    if (keepsBelow && keepsAbove) {
+  });
+
+  // One interval (or none) per region, overlapping its parent's.
+  const material: Interval[] = loops.map((_, i) => {
+    const set = evaluate(i, steps.length);
+    if (set.length > 1) {
+      const step = steps[i - 1];
       throw new RangeError(
-        `${what} would leave an enclosed void inside the solid (material ${base.lo}..${base.hi} ` +
-          'there); it must reach the top or the bottom of the material',
+        i === 0 || !step || step.kind !== 'add'
+          ? `${i === 0 ? 'The solid' : label(i - 1)} would leave an enclosed void inside the ` +
+              'solid; a cut must reach the top or the bottom of the material'
+          : `${label(i - 1)} would float off the solid; a pad must start on or inside the solid ` +
+              '(sketch it on its surface)',
       );
     }
-    material[i] = keepsBelow
-      ? { lo: base.lo, hi: cut.from }
-      : keepsAbove
-        ? { lo: cut.to, hi: base.hi }
-        : undefined;
+    return set[0];
+  });
+  for (let i = 1; i < count; i++) {
+    const own = material[i];
+    const outside = material[parent[i]!];
+    if (!own) continue;
+    if (!outside || Math.min(own.hi, outside.hi) - Math.max(own.lo, outside.lo) <= EPSILON) {
+      throw new RangeError(
+        `${label(i - 1)} would leave material that isn't attached to the rest of the solid ` +
+          '(inside a through hole, or touching only along an edge)',
+      );
+    }
   }
   return { loops, parent, children, material };
 }
@@ -154,21 +225,21 @@ export function cutPrismVolume(prism: CutPrism): number {
  * (the way a `PartDesign::Pad`'s shape is stored — see docs/geometry-and-brep.md).
  *
  * Faces:
- * - walls: the outline's, over the whole height, facing out; and at each cut loop, a band over
- *   every height range where its parent region has material and its own region doesn't (up to two
- *   bands), facing into the cut;
+ * - walls: the outline's, over the whole height, facing out; and at each step loop, a band over
+ *   every height range where exactly one side has material — facing into the loop where only the
+ *   parent region has it (a cut's wall), facing out of the loop where only the loop's own region
+ *   has it (a boss's side);
  * - caps: at the top and bottom of each region's material. Neighbouring regions whose material
- *   ends at the same height share one cap face (a counterbore's outer region and the body share
- *   the bottom face); a cap's outer wire is its topmost region's loop and its holes are the loops
- *   just inside it whose material ends elsewhere.
+ *   ends at the same height share one cap face; a cap's outer wire is its topmost region's loop
+ *   and its holes are the loops just inside it whose material ends elsewhere.
  *
  * Orientation, in the frame (n = local +Z): each rim (a loop at one height) is stored as the edge
- * uses that run counter-clockwise about n. A polygon loop's edges run counter-clockwise; a circle
- * runs counter-clockwise about n for the outline (axis n, matching its direct cylinder) and
- * clockwise for a cut (axis -n, matching its indirect cylinder), so circle and cylinder share one
- * parameterization. A wall uses its lower rim one way and its upper rim the other; the cap on the
- * other side of each rim uses it the opposite way. `buildSolidBrep` re-checks that every edge ends
- * up used once in each direction.
+ * uses that run counter-clockwise about n. A polygon loop's edges run counter-clockwise; a
+ * circle's run counter-clockwise about n on an outward-facing wall (axis n, direct cylinder) and
+ * clockwise on an inward-facing one (axis -n, indirect cylinder), so circle and cylinder share
+ * one parameterization. An outward wall uses its lower rim counter-clockwise and its upper rim
+ * clockwise, an inward wall the reverse; the cap on the other side of each rim uses it the
+ * opposite way. `buildSolidBrep` re-checks that every edge is used once in each direction.
  */
 export function buildCutPrismBrep(prism: CutPrism): string {
   const { loops, parent, children, material } = analyzeCutPrism(prism);
@@ -193,14 +264,14 @@ export function buildCutPrismBrep(prism: CutPrism): string {
     return uses;
   };
 
-  /** Adds loop i's wall between heights lo and hi, and records its two rims. */
-  const addBand = (i: number, lo: number, hi: number): void => {
+  /** Adds loop i's wall between heights lo and hi (facing out of the loop, or into it), and
+   * records its two rims. */
+  const addBand = (i: number, lo: number, hi: number, outward: boolean): void => {
     const loop = loops[i]!;
-    const isOutline = i === 0;
     if (loop.kind === 'circle') {
       const { center, radius } = loop;
       const xDir = direction(1, 0, 0);
-      const axis = isOutline ? up : down;
+      const axis = outward ? up : down;
       const vLow = addVertex(toGlobal(center.x + radius, center.y, lo));
       const vHigh = addVertex(toGlobal(center.x + radius, center.y, hi));
       const circle = (vertex: number, z: number): SolidEdge => ({
@@ -221,7 +292,7 @@ export function buildCutPrismBrep(prism: CutPrism): string {
           axis: up,
           xDir,
           radius,
-          normalTowardAxis: !isOutline,
+          normalTowardAxis: !outward,
         },
         // Counter-clockwise around the (u, v) rectangle: bottom rim, seam at u = 2pi, top rim
         // back, seam at u = 0 back down.
@@ -234,9 +305,9 @@ export function buildCutPrismBrep(prism: CutPrism): string {
           ],
         ],
       });
-      // Counter-clockwise about n is forward for the outline's circles, reversed for a cut's.
-      rims.set(`${i}@${lo}`, [{ edge: low, forward: isOutline }]);
-      rims.set(`${i}@${hi}`, [{ edge: high, forward: isOutline }]);
+      // Counter-clockwise about n is forward on an outward wall, reversed on an inward one.
+      rims.set(`${i}@${lo}`, [{ edge: low, forward: outward }]);
+      rims.set(`${i}@${hi}`, [{ edge: high, forward: outward }]);
       return;
     }
 
@@ -257,9 +328,9 @@ export function buildCutPrismBrep(prism: CutPrism): string {
       const j = (k + 1) % n;
       const b = points[j]!;
       const len = Math.hypot(b.x - a.x, b.y - a.y);
-      const sign = isOutline ? 1 : -1;
+      const sign = outward ? 1 : -1;
       const normal = direction((sign * (b.y - a.y)) / len, (sign * (a.x - b.x)) / len, 0);
-      const outward: SolidEdgeUse[] = [
+      const outwardWire: SolidEdgeUse[] = [
         { edge: lowEdges[k]!, forward: true },
         { edge: verticals[j]!, forward: true },
         { edge: highEdges[k]!, forward: false },
@@ -267,7 +338,7 @@ export function buildCutPrismBrep(prism: CutPrism): string {
       ];
       faces.push({
         surface: { kind: 'plane', origin: toGlobal(a.x, a.y, lo), normal, xDir: up },
-        wires: [isOutline ? outward : reverse(outward)],
+        wires: [outward ? outwardWire : reverse(outwardWire)],
       });
     });
     rims.set(
@@ -280,16 +351,15 @@ export function buildCutPrismBrep(prism: CutPrism): string {
     );
   };
 
-  // --- Walls ---
-  addBand(0, prism.bottom, prism.top);
+  // --- Walls: where exactly one side of a loop has material ---
+  addBand(0, prism.bottom, prism.top, true);
   for (let i = 1; i < loops.length; i++) {
-    const outside = material[parent[i]!]!; // a cut's parent always has material (checked)
+    const outside = material[parent[i]!];
     const own = material[i];
-    if (!own) addBand(i, outside.lo, outside.hi);
-    else {
-      if (own.lo > outside.lo) addBand(i, outside.lo, own.lo);
-      if (own.hi < outside.hi) addBand(i, own.hi, outside.hi);
-    }
+    const only = (a: Interval, b: Interval): Intervals =>
+      a ? (b ? subtract([a], b.lo, b.hi) : [a]) : [];
+    for (const band of only(outside, own)) addBand(i, band.lo, band.hi, false);
+    for (const band of only(own, outside)) addBand(i, band.lo, band.hi, true);
   }
 
   // --- Caps: one face per group of neighbouring regions whose material ends at the same height ---

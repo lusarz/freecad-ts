@@ -76,7 +76,7 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
     expect(Math.max(...zs)).toBeCloseTo(3, 9);
   });
 
-  it('throws when padding the same Body twice', () => {
+  it('rejects a second pad that adds nothing (same footprint and height as the first)', () => {
     const doc = new FreeCADDocument();
     const body = doc.addBody();
     const sketch1 = body.newSketch('XY_Plane');
@@ -85,7 +85,7 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
 
     const sketch2 = body.newSketch('XY_Plane');
     sketch2.addRectangle(0, 0, 10, 10);
-    expect(() => body.pad(sketch2, { length: 5 })).toThrow(/already has a Pad/);
+    expect(() => body.pad(sketch2, { length: 5 })).toThrow(/strictly inside the solid's outline/);
   });
 
   it('throws when padding a sketch that is not a closed loop', () => {
@@ -218,7 +218,7 @@ describe('Body.pocket (pad, then pockets on the same Body)', () => {
       return sketch;
     };
     expect(() => body.pocket(pocketWith('XZ_Plane', 0, 2, 4), { length: 1 })).toThrow(
-      /same plane as the Body's pad \(XY_Plane\)/,
+      /same plane as the Body's first pad \(XY_Plane\)/,
     );
     expect(() => body.pocket(pocketWith('XY_Plane', 3, 2, 4), { length: 1 })).toThrow(
       /enclosed void/,
@@ -391,5 +391,37 @@ describe('Body placement', () => {
         placement: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 1, w: 1 } },
       }),
     ).toThrow(/unit quaternion/);
+  });
+});
+
+describe('later pads (bosses)', () => {
+  it('chains Pad -> Pad -> Pocket with BaseFeature links, and rejects ring sketches', () => {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const base = body.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 30, 20);
+    const plate = body.pad(base, { length: 3 });
+    const top = body.newSketch('XY_Plane', { offset: 3 });
+    top.addCircle({ x: 10, y: 10 }, 4);
+    const boss = body.pad(top, { length: 5 });
+    const bore = body.newSketch('XY_Plane', { offset: 8 });
+    bore.addCircle({ x: 10, y: 10 }, 1.5);
+    const hole = body.pocket(bore, { throughAll: true });
+
+    const xml = doc.toFiles().get('Document.xml')!;
+    expect(propertyXml(objectXml(xml, plate), 'BaseFeature')).toContain('<Link value=""/>');
+    expect(propertyXml(objectXml(xml, boss), 'BaseFeature')).toContain(`<Link value="${plate}"/>`);
+    expect(propertyXml(objectXml(xml, hole), 'BaseFeature')).toContain(`<Link value="${boss}"/>`);
+    expect(propertyXml(objectXml(xml, body.name), 'Tip')).toContain(`<Link value="${hole}"/>`);
+
+    const ring = body.newSketch('XY_Plane', { offset: 3 });
+    ring.addCircle({ x: 22, y: 10 }, 4).addCircle({ x: 22, y: 10 }, 2);
+    expect(() => body.pad(ring, { length: 2 })).toThrow(/FreeCAD would make a ring/);
+    const elsewhere = body.newSketch('XZ_Plane');
+    elsewhere.addCircle({ x: 5, y: 1 }, 1);
+    expect(() => body.pad(elsewhere, { length: 2 })).toThrow(/same plane as the Body's first pad/);
+    const floating = body.newSketch('XY_Plane', { offset: 10 });
+    floating.addCircle({ x: 22, y: 10 }, 2);
+    expect(() => body.pad(floating, { length: 2 })).toThrow(/float off the solid/);
   });
 });

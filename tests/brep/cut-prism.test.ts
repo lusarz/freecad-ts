@@ -110,18 +110,18 @@ describe.each([
   { plane: 'YZ_Plane' as const },
 ])('buildCutPrismBrep on $plane', ({ plane }) => {
   const frame = STANDARD_PLANE_PLACEMENTS[plane];
-  const base: CutPrism = { frame, outer, bottom: 1, top: 6, cuts: [] };
+  const base: CutPrism = { frame, outer, bottom: 1, top: 6, steps: [] };
 
   it.each([
-    { name: 'no cuts (plain prism)', cuts: [], volume: 1000 },
+    { name: 'no cuts (plain prism)', steps: [], volume: 1000 },
     {
       name: 'a through hole (pad inner loop)',
-      cuts: [{ loop: holeA, from: -Infinity, to: Infinity }],
+      steps: [{ loop: holeA, from: -Infinity, to: Infinity }],
       volume: 1000 - 16 * 5,
     },
     {
       name: 'two recesses from the top, 2 deep',
-      cuts: [
+      steps: [
         { loop: holeA, from: 4, to: 6 },
         { loop: holeB, from: 4, to: 6 },
       ],
@@ -129,7 +129,7 @@ describe.each([
     },
     {
       name: 'a recess from the bottom and a through-all pocket from the top',
-      cuts: [
+      steps: [
         { loop: holeA, from: 1, to: 2.5 },
         { loop: holeB, from: -Infinity, to: 6 },
       ],
@@ -137,17 +137,17 @@ describe.each([
     },
     {
       name: 'a pocket deeper than the solid (clipped to a hole), from a sketch above it',
-      cuts: [{ loop: poly(rect(2, 2, 4, 4).reverse()), from: -3, to: 9 }],
+      steps: [{ loop: poly(rect(2, 2, 4, 4).reverse()), from: -3, to: 9 }],
       volume: 1000 - 16 * 5,
     },
     {
       name: 'a round through hole',
-      cuts: [{ loop: roundA, from: -Infinity, to: Infinity }],
+      steps: [{ loop: roundA, from: -Infinity, to: Infinity }],
       volume: 1000 - 4 * PI * 5,
     },
     {
       name: 'a round blind pocket from the top next to a square one',
-      cuts: [
+      steps: [
         { loop: roundA, from: 3, to: 6 },
         { loop: holeA, from: 3, to: 6 },
       ],
@@ -155,31 +155,31 @@ describe.each([
     },
     {
       name: 'a round recess from the bottom',
-      cuts: [{ loop: roundA, from: 0, to: 2 }],
+      steps: [{ loop: roundA, from: 0, to: 2 }],
       volume: 1000 - 4 * PI * 1,
     },
     {
       name: 'a round outline (cylinder)',
       outer: circle(0, 0, 4),
-      cuts: [],
+      steps: [],
       volume: 16 * PI * 5,
     },
     {
       name: 'a tube (round outline, round through hole)',
       outer: circle(0, 0, 4),
-      cuts: [{ loop: circle(0, 0, 2), from: -Infinity, to: Infinity }],
+      steps: [{ loop: circle(0, 0, 2), from: -Infinity, to: Infinity }],
       volume: (16 - 4) * PI * 5,
     },
     {
       name: 'a round outline with a square blind pocket',
       outer: circle(0, 0, 4),
-      cuts: [{ loop: box(-1, -1, 2, 2), from: 4, to: 6 }],
+      steps: [{ loop: box(-1, -1, 2, 2), from: 4, to: 6 }],
       volume: 16 * PI * 5 - 4 * 2,
     },
     // Nested cuts (heights: bottom 1, top 6).
     {
       name: 'nested: a round seat 2 deep with an axle hole through its floor',
-      cuts: [
+      steps: [
         { loop: circle(15, 5, 3), from: 4, to: 6 },
         { loop: circle(15, 5, 1), from: -Infinity, to: 6 },
       ],
@@ -187,7 +187,7 @@ describe.each([
     },
     {
       name: 'nested: the same, axle hole added first',
-      cuts: [
+      steps: [
         { loop: circle(15, 5, 1), from: -Infinity, to: 6 },
         { loop: circle(15, 5, 3), from: 4, to: 6 },
       ],
@@ -195,7 +195,7 @@ describe.each([
     },
     {
       name: 'nested: a counterbore (square 2 deep, round 4 deep inside it)',
-      cuts: [
+      steps: [
         { loop: box(2, 2, 6, 6), from: 4, to: 6 },
         { loop: circle(5, 5, 1), from: 2, to: 6 },
       ],
@@ -203,7 +203,7 @@ describe.each([
     },
     {
       name: 'nested: a seat from the top over a recess from the bottom (a membrane between)',
-      cuts: [
+      steps: [
         { loop: box(2, 2, 6, 6), from: 3, to: 6 },
         { loop: circle(5, 5, 1), from: -Infinity, to: 2 },
       ],
@@ -211,7 +211,7 @@ describe.each([
     },
     {
       name: 'nested: three cuts in one seat floor, one of them nested again',
-      cuts: [
+      steps: [
         { loop: box(2, 1, 10, 8), from: 4, to: 6 },
         { loop: circle(5, 5, 1.5), from: -Infinity, to: 6 },
         { loop: box(8, 3, 3, 4), from: 2, to: 6 },
@@ -219,8 +219,55 @@ describe.each([
       ],
       volume: 1000 - 80 * 2 - 2.25 * PI * 3 - 12 * 2 - PI * 1,
     },
-  ])('$name: valid topology and the expected volume', ({ cuts, volume, ...rest }) => {
-    const prism: CutPrism = { ...base, ...('outer' in rest ? { outer: rest.outer } : {}), cuts };
+    // Bosses (later pads), heights: bottom 1, top 6.
+    {
+      name: 'boss: a round boss on top',
+      steps: [{ loop: circle(5, 5, 2), from: 6, to: 9, kind: 'add' as const }],
+      volume: 1000 + 4 * PI * 3,
+    },
+    {
+      name: 'boss: a square boss below (negative-offset sketch)',
+      steps: [{ loop: box(2, 2, 4, 4), from: -1, to: 1, kind: 'add' as const }],
+      volume: 1000 + 16 * 2,
+    },
+    {
+      name: 'boss: a round boss with a hole pocketed through it and the plate',
+      steps: [
+        { loop: circle(15, 5, 3), from: 6, to: 9, kind: 'add' as const },
+        { loop: circle(15, 5, 1), from: -Infinity, to: 9 },
+      ],
+      volume: 1000 + 9 * PI * 3 - PI * 8,
+    },
+    {
+      name: 'boss: rising from a seat floor past the top',
+      steps: [
+        { loop: box(2, 2, 6, 6), from: 4, to: 6 },
+        { loop: circle(5, 5, 1), from: 4, to: 8, kind: 'add' as const },
+      ],
+      volume: 1000 - 36 * 2 + PI * 4,
+    },
+    {
+      name: 'boss: a square boss with a round pocket into its top',
+      steps: [
+        { loop: box(2, 2, 6, 6), from: 6, to: 10, kind: 'add' as const },
+        { loop: circle(5, 5, 1), from: 8, to: 10 },
+      ],
+      volume: 1000 + 36 * 4 - PI * 2,
+    },
+    {
+      name: 'boss: stacked round bosses',
+      steps: [
+        { loop: circle(10, 5, 4), from: 6, to: 8, kind: 'add' as const },
+        { loop: circle(10, 5, 2), from: 8, to: 10, kind: 'add' as const },
+      ],
+      volume: 1000 + 16 * PI * 2 + 4 * PI * 2,
+    },
+  ])('$name: valid topology and the expected volume', ({ steps, volume, ...rest }) => {
+    const prism: CutPrism = {
+      ...base,
+      ...('outer' in rest ? { outer: rest.outer } : {}),
+      steps,
+    };
     const brep = buildCutPrismBrep(prism);
     const topology = readTopology(brep);
     expect(topology.problems).toEqual([]);
@@ -236,7 +283,7 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
     outer,
     bottom: 0,
     top: 5,
-    cuts: [],
+    steps: [],
   };
   it.each([
     { name: 'an enclosed void', cut: { loop: holeA, from: 1, to: 4 }, error: /enclosed void/ },
@@ -258,7 +305,7 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
       error: /strictly inside/,
     },
   ])('$name', ({ cut, error }) => {
-    expect(() => buildCutPrismBrep({ ...base, cuts: [cut] })).toThrow(error);
+    expect(() => buildCutPrismBrep({ ...base, steps: [cut] })).toThrow(error);
   });
 
   it('overlapping or touching cuts', () => {
@@ -266,7 +313,7 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
       expect(() =>
         buildCutPrismBrep({
           ...base,
-          cuts: [
+          steps: [
             { loop: holeA, from: 3, to: 5 },
             { loop: other, from: -Infinity, to: Infinity },
           ],
@@ -288,7 +335,7 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
     },
   ])('$name', ({ inner, error }) => {
     expect(() =>
-      buildCutPrismBrep({ ...base, cuts: [{ loop: holeA, from: 3, to: 5 }, inner] }),
+      buildCutPrismBrep({ ...base, steps: [{ loop: holeA, from: 3, to: 5 }, inner] }),
     ).toThrow(error);
   });
 
@@ -296,11 +343,34 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
     expect(() =>
       buildCutPrismBrep({
         ...base,
-        cuts: [
+        steps: [
           { loop: holeA, from: -Infinity, to: Infinity },
           { loop: circle(4, 4, 1), from: 2, to: 5 },
         ],
       }),
     ).toThrow(/already cut through/);
+  });
+
+  it.each([
+    {
+      name: 'a boss floating above the top',
+      steps: [{ loop: circle(5, 5, 2), from: 7, to: 9, kind: 'add' as const }],
+      error: /float off the solid/,
+    },
+    {
+      name: 'a boss standing in a through hole',
+      steps: [
+        { loop: holeA, from: -Infinity, to: Infinity },
+        { loop: circle(4, 4, 1), from: 2, to: 4, kind: 'add' as const },
+      ],
+      error: /isn't attached to the rest of the solid/,
+    },
+    {
+      name: 'a boss inside the solid (adds nothing)',
+      steps: [{ loop: circle(4, 4, 1), from: 1, to: 3, kind: 'add' as const }],
+      error: /adds nothing/,
+    },
+  ])('$name', ({ steps, error }) => {
+    expect(() => buildCutPrismBrep({ ...base, steps })).toThrow(error);
   });
 });

@@ -46,6 +46,11 @@ const holes = body.newSketch('XY_Plane', { offset: 10 });
 holes.addCircle({ x: 3, y: 3 }, 1.6).addCircle({ x: 37, y: 3 }, 1.6);
 body.pocket(holes, { throughAll: true });
 
+// More pads add bosses (here a standoff on top of the 10 mm pad); pocket a hole through it after.
+const standoff = body.newSketch('XY_Plane', { offset: 10 });
+standoff.addCircle({ x: 35, y: 15 }, 3.5);
+body.pad(standoff, { length: 6 });
+
 // Nested cuts: a bearing seat with an axle hole through its floor.
 const seat = body.newSketch('XY_Plane', { offset: 10 });
 seat.addCircle({ x: 20, y: 10 }, 5);

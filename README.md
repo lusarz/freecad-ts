@@ -5,7 +5,8 @@ natively — not just a neutral-format exporter (STEP/IGES), but a writer of Fre
 zip+XML project format.
 
 **Status**: early. `Part::Box` works end to end, and so does a FreeCAD-like sketch-then-pad
-workflow (straight-edge profiles; one pad per body, then pockets along its axis) — both have
+workflow (straight-edge and full-circle profiles; one pad per body, then pockets along its
+axis) — both have
 geometry verified
 against real FreeCAD output, byte-for-byte where a real file exists to check against
 (`Part::Box`) and numerically where it doesn't (the general prism/wire writers the sketch/pad
@@ -33,6 +34,11 @@ body.pad(sketch, { length: 10 });
 const top = body.newSketch('XY_Plane', { offset: 10 });
 top.addRectangle(5, 5, 10, 10).addRectangle(25, 5, 10, 10); // two loops, two cuts
 body.pocket(top, { length: 4 }); // or { throughAll: true }
+
+// Circles: round holes, round pockets, round pads.
+const holes = body.newSketch('XY_Plane', { offset: 10 });
+holes.addCircle({ x: 3, y: 3 }, 1.6).addCircle({ x: 37, y: 3 }, 1.6);
+body.pocket(holes, { throughAll: true });
 
 await saveFCStd(doc, 'my-part.FCStd');
 ```

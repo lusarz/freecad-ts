@@ -246,3 +246,62 @@ describe('Body.pocket (pad, then pockets on the same Body)', () => {
     expect(() => body.pocket(sketch, { length: 1 })).toThrow(/pad\(\) a sketch first/);
   });
 });
+
+describe('Sketch.addCircle (round holes, round pads)', () => {
+  it('writes a Part::GeomCircle and a closed circle edge in the sketch shape', () => {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addRectangle(0, 0, 20, 10).addCircle({ x: 5, y: 5 }, 2);
+    const pad = body.pad(sketch, { length: 5 });
+    const files = doc.toFiles();
+    const geometry = propertyXml(objectXml(files.get('Document.xml')!, sketch.name), 'Geometry');
+    expect(geometry).toContain('<GeometryList count="5">');
+    expect(geometry).toMatch(
+      /<Geometry type="Part::GeomCircle" id="5"[^]*<Circle CenterX="5\.0+" CenterY="5\.0+" CenterZ="0\.0+" NormalX="0\.0+" NormalY="0\.0+" NormalZ="1\.0+" AngleXU="0\.0+" Radius="2\.0+"\/>/,
+    );
+    const sketchShape = files.get(`${sketch.name}.Shape.brp`)!;
+    expect(sketchShape).toMatch(/\nCurves 5\n/);
+    expect(sketchShape).toMatch(
+      /\n2 5\.0+ 5\.0+ 0\.0+ 0\.0+ 0\.0+ 1\.0+ 1\.0+ 0\.0+ 0\.0+ 0\.0+ 1\.0+ 0\.0+ 2\.0+\n/,
+    );
+    // The pad: 4 outer walls + 1 cylinder + top + bottom; the round hole's wall is a cylinder.
+    const padShape = files.get(`${pad}.Shape.brp`)!;
+    expect(padShape).toContain('Surfaces 7');
+    expect(padShape.match(/^2 -?\d+\.\d{15}/gm)).toHaveLength(3); // 2 circle curves + 1 cylinder surface
+  });
+
+  it('pads a single circle into a cylinder and pockets a round hole into it', () => {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addCircle({ x: 0, y: 0 }, 4);
+    body.pad(sketch, { length: 3 });
+    const top = body.newSketch('XY_Plane', { offset: 3 });
+    top.addCircle({ x: 0, y: 0 }, 1.5);
+    expect(() => body.pocket(top, { throughAll: true })).not.toThrow();
+  });
+
+  it('rejects a circle inside an unfinished line loop, and non-positive radii', () => {
+    const body = new FreeCADDocument().addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addLine({ x: 0, y: 0 }, { x: 10, y: 0 }).addCircle({ x: 5, y: 5 }, 1);
+    expect(() => sketch.getLoops()).toThrow(/not made of closed loops/);
+    expect(() => sketch.addCircle({ x: 0, y: 0 }, 0)).toThrow(/must be positive/);
+    expect(() => sketch.addCircle({ x: 0, y: 0 }, -1)).toThrow(/must be positive/);
+  });
+
+  it('rejects round pockets that touch the outline or another cut', () => {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const base = body.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 20, 10);
+    body.pad(base, { length: 5 });
+    const tangent = body.newSketch('XY_Plane', { offset: 5 });
+    tangent.addCircle({ x: 3, y: 5 }, 3);
+    expect(() => body.pocket(tangent, { length: 1 })).toThrow(/strictly inside/);
+    const two = body.newSketch('XY_Plane', { offset: 5 });
+    two.addCircle({ x: 6, y: 5 }, 2).addCircle({ x: 10, y: 5 }, 2);
+    expect(() => body.pocket(two, { length: 1 })).toThrow(/overlap or touch/);
+  });
+});

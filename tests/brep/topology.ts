@@ -21,6 +21,48 @@
 
 type Vec = [number, number, number];
 
+/** A 3D curve record: "1 p d" (line) or "2 c n x y r" (circle), evaluated at parameter t. */
+interface Curve {
+  readonly type: number;
+  readonly at: (t: number) => Vec;
+  readonly nums: readonly number[];
+}
+
+/** Curves section: "Curves N" then N single-line records. Other curve types throw. */
+function readCurves(lines: readonly string[]): Curve[] {
+  const curvesAt = lines.findIndex((l) => l.startsWith('Curves '));
+  const curveCount = Number(lines[curvesAt]!.split(' ')[1]);
+  return lines.slice(curvesAt + 1, curvesAt + 1 + curveCount).map((line, i) => {
+    const nums = line.trim().split(/\s+/).map(Number);
+    if (nums[0] === 1) {
+      return {
+        type: 1,
+        nums,
+        at: (t) => [0, 1, 2].map((k) => nums[1 + k]! + nums[4 + k]! * t) as Vec,
+      };
+    }
+    if (nums[0] === 2) {
+      const r = nums[13]!;
+      return {
+        type: 2,
+        nums,
+        at: (t) =>
+          [0, 1, 2].map(
+            (k) => nums[1 + k]! + r * (Math.cos(t) * nums[7 + k]! + Math.sin(t) * nums[10 + k]!),
+          ) as Vec,
+      };
+    }
+    throw new Error(`Curve ${i + 1} is neither a line nor a circle (type ${nums[0]})`);
+  });
+}
+
+/** Surfaces section: "1 o n x y" (plane) or "2 o z x y r" (cylinder). */
+function readSurfaces(lines: readonly string[]): number[][] {
+  const at = lines.findIndex((l) => l.startsWith('Surfaces '));
+  const count = Number(lines[at]!.split(' ')[1]);
+  return lines.slice(at + 1, at + 1 + count).map((line) => line.trim().split(/\s+/).map(Number));
+}
+
 interface TShape {
   readonly position: number;
   readonly type: string;
@@ -50,14 +92,7 @@ export function readTopology(brep: string): Topology {
   const lines = brep.split('\n');
   const problems: string[] = [];
 
-  // Curves section: "Curves N" then N single-line records ("1 px py pz dx dy dz" for a line).
-  const curvesAt = lines.findIndex((l) => l.startsWith('Curves '));
-  const curveCount = Number(lines[curvesAt]!.split(' ')[1]);
-  const curves = lines.slice(curvesAt + 1, curvesAt + 1 + curveCount).map((line, i) => {
-    const nums = line.trim().split(/\s+/).map(Number);
-    if (nums[0] !== 1) throw new Error(`Curve ${i + 1} is not a line (type ${nums[0]})`);
-    return { point: nums.slice(1, 4) as Vec, dir: nums.slice(4, 7) as Vec };
-  });
+  const curves = readCurves(lines);
 
   // TShapes section: records start with a 2-letter type line and end with a line ending in "*".
   const tshapesAt = lines.findIndex((l) => l.startsWith('TShapes '));
@@ -130,8 +165,7 @@ export function readTopology(brep: string): Topology {
   for (const edge of shapes.filter((s) => s.type === 'Ed')) {
     const [kind, curve, location, first, last] = edge.lines[2]!.trim().split(/\s+/).map(Number);
     if (kind !== 1 || location !== 0) continue; // no 3D curve, or curve under a Location: skip
-    const c = curves[curve! - 1]!;
-    const eval_ = (t: number): Vec => [0, 1, 2].map((k) => c.point[k]! + c.dir[k]! * t) as Vec;
+    const eval_ = curves[curve! - 1]!.at;
     const { start, end } = ends(edge);
     if (start?.location || end?.location) continue; // located vertex: would need the matrix
     const s = start && vertexPoint(start.position);
@@ -187,41 +221,93 @@ export function rootType(topology: Topology): string | undefined {
 }
 
 /**
- * The enclosed volume of the root solid, by the divergence theorem over its faces as written:
- * each face contributes (point on face . area vector) / 3, where the area vector is the Newell sum
- * over its wires' edges, each traversed in the direction its orientations give (shell -> face ->
- * wire -> edge). An outward-oriented solid comes out positive, an inside-out one negative, and a
- * wrongly oriented hole adds area instead of removing it, so this checks orientation as well as
- * geometry. Only for straight edges with unlocated vertices (what this library writes).
+ * The enclosed volume of the root solid, by the divergence theorem (flux of r/3) over its faces as
+ * written, each face oriented by shell -> face orientation:
+ * - a plane face contributes (point on plane . area vector) / 3, where the area vector is the
+ *   Newell sum over its wires' edges, each traversed as its orientations say (face -> wire ->
+ *   edge). A line edge from s to e adds (s x e) / 2; a full circle adds pi r^2 (x x y), negated
+ *   when reversed. The area vector must also point along the surface's own normal (times the
+ *   face orientation) — a boundary that disagrees with its surface throws;
+ * - a cylinder face contributes +-2 pi r^2 h / 3 (h = its seam's length): + when its natural
+ *   normal points away from the axis (direct frame, y = axis x x), - when it points at it.
+ * An outward-oriented solid comes out positive, an inside-out one negative, and a wrongly oriented
+ * hole adds area instead of removing it, so this checks orientation as well as geometry. Only for
+ * line/circle edges, plane/cylinder faces and unlocated vertices (what this library writes).
  */
-export function solidVolume(topology: Topology): number {
+export function solidVolume(topology: Topology, brep: string): number {
+  const lines = brep.split('\n');
+  const curves = readCurves(lines);
+  const surfaces = readSurfaces(lines);
   const at = (position: number) => topology.shapes[position - 1]!;
   const point = (position: number): Vec =>
     at(position).lines[2]!.trim().split(/\s+/).map(Number) as Vec;
   const sign = (orientation: string) => (orientation === '-' ? -1 : 1);
+  const sub = (a: readonly number[], b: readonly number[]): Vec => [
+    a[0]! - b[0]!,
+    a[1]! - b[1]!,
+    a[2]! - b[2]!,
+  ];
+  const dot = (a: readonly number[], b: readonly number[]) =>
+    a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  const cross = (a: readonly number[], b: readonly number[]): Vec => [
+    a[1]! * b[2]! - a[2]! * b[1]!,
+    a[2]! * b[0]! - a[0]! * b[2]!,
+    a[0]! * b[1]! - a[1]! * b[0]!,
+  ];
   let volume = 0;
   for (const shell of topology.shapes.filter((s) => s.type === 'Sh')) {
     for (const faceRef of shell.children) {
+      const face = at(faceRef.position);
+      const surface = surfaces[Number(face.lines[1]!.trim().split(/\s+/)[2]) - 1]!;
+      const faceSign = sign(faceRef.orientation);
+      if (surface[0] === 2) {
+        const [z, x, y, r] = [
+          surface.slice(4, 7),
+          surface.slice(7, 10),
+          surface.slice(10, 13),
+          surface[13]!,
+        ];
+        const direct = dot(cross(z, x), y) > 0;
+        let h = 0;
+        for (const wireRef of face.children) {
+          for (const edgeRef of at(wireRef.position).children) {
+            const edge = at(edgeRef.position);
+            if (curves[Number(edge.lines[2]!.trim().split(/\s+/)[1]) - 1]!.type === 1) {
+              const s = point(edge.children.find((c) => c.orientation === '+')!.position);
+              const e = point(edge.children.find((c) => c.orientation === '-')!.position);
+              h = Math.hypot(...sub(e, s));
+            }
+          }
+        }
+        volume += (faceSign * (direct ? 1 : -1) * 2 * Math.PI * r * r * h) / 3;
+        continue;
+      }
       const area: Vec = [0, 0, 0];
-      let onFace: Vec | undefined;
-      for (const wireRef of at(faceRef.position).children) {
+      for (const wireRef of face.children) {
         for (const edgeRef of at(wireRef.position).children) {
           const edge = at(edgeRef.position);
-          let s = point(edge.children.find((c) => c.orientation === '+')!.position);
-          let e = point(edge.children.find((c) => c.orientation === '-')!.position);
-          if (
-            sign(faceRef.orientation) * sign(wireRef.orientation) * sign(edgeRef.orientation) <
-            0
-          ) {
-            [s, e] = [e, s];
+          const traversal = faceSign * sign(wireRef.orientation) * sign(edgeRef.orientation);
+          const curve = curves[Number(edge.lines[2]!.trim().split(/\s+/)[1]) - 1]!;
+          let contribution: Vec;
+          if (curve.type === 2) {
+            const r = curve.nums[13]!;
+            contribution = cross(curve.nums.slice(7, 10), curve.nums.slice(10, 13)).map(
+              (v) => traversal * Math.PI * r * r * v,
+            ) as Vec;
+          } else {
+            let s = point(edge.children.find((c) => c.orientation === '+')!.position);
+            let e = point(edge.children.find((c) => c.orientation === '-')!.position);
+            if (traversal < 0) [s, e] = [e, s];
+            contribution = cross(s, e).map((v) => v / 2) as Vec;
           }
-          onFace ??= s;
-          area[0] += (s[1] * e[2] - s[2] * e[1]) / 2;
-          area[1] += (s[2] * e[0] - s[0] * e[2]) / 2;
-          area[2] += (s[0] * e[1] - s[1] * e[0]) / 2;
+          for (let k = 0; k < 3; k++) area[k]! += contribution[k]!;
         }
       }
-      volume += (onFace![0] * area[0] + onFace![1] * area[1] + onFace![2] * area[2]) / 3;
+      const normal = surface.slice(4, 7);
+      if (dot(area, normal) * faceSign <= 0) {
+        throw new Error(`Fa #${face.position}: its boundary runs against its surface's normal`);
+      }
+      volume += dot(surface.slice(1, 4), area) / 3;
     }
   }
   return volume;

@@ -8,6 +8,7 @@ import {
   polygonStrictlyInside,
   simplePolygonProblem,
 } from '../../src/math/polygon.js';
+import { loopsDisjoint, loopStrictlyInside, type ProfileLoop } from '../../src/math/profile.js';
 import type { Vector2 } from '../../src/math/vector2.js';
 import { readTopology, rootType, solidVolume } from './topology.js';
 
@@ -17,6 +18,14 @@ const rect = (x: number, y: number, w: number, h: number): Vector2[] => [
   { x: x + w, y: y + h },
   { x, y: y + h },
 ];
+
+const poly = (points: Vector2[]): ProfileLoop => ({ kind: 'polygon', points });
+const box = (x: number, y: number, w: number, h: number): ProfileLoop => poly(rect(x, y, w, h));
+const circle = (x: number, y: number, radius: number): ProfileLoop => ({
+  kind: 'circle',
+  center: { x, y },
+  radius,
+});
 
 describe('polygon helpers', () => {
   it('rejects self-intersecting, degenerate and folded loops', () => {
@@ -55,22 +64,45 @@ describe('polygon helpers', () => {
   });
 });
 
+describe('loop relations with circles (strict)', () => {
+  it('inside', () => {
+    expect(loopStrictlyInside(circle(5, 5, 2), box(0, 0, 10, 10))).toBe(true);
+    expect(loopStrictlyInside(circle(2, 5, 2), box(0, 0, 10, 10))).toBe(false); // tangent
+    expect(loopStrictlyInside(circle(12, 5, 1), box(0, 0, 10, 10))).toBe(false);
+    expect(loopStrictlyInside(box(-1, -1, 2, 2), circle(0, 0, 2))).toBe(true);
+    expect(loopStrictlyInside(box(-1, -1, 3, 2), circle(0, 0, 2))).toBe(false); // corner out
+    expect(loopStrictlyInside(circle(1, 0, 1), circle(0, 0, 3))).toBe(true);
+    expect(loopStrictlyInside(circle(1, 0, 2), circle(0, 0, 3))).toBe(false); // internally tangent
+  });
+  it('disjoint', () => {
+    expect(loopsDisjoint(circle(0, 0, 1), circle(3, 0, 1))).toBe(true);
+    expect(loopsDisjoint(circle(0, 0, 1), circle(2, 0, 1))).toBe(false); // tangent
+    expect(loopsDisjoint(circle(0, 0, 1), circle(0, 0, 3))).toBe(false); // nested
+    expect(loopsDisjoint(circle(5, 5, 1), box(7, 0, 2, 10))).toBe(true);
+    expect(loopsDisjoint(circle(5, 5, 2), box(7, 0, 2, 10))).toBe(false); // tangent
+    expect(loopsDisjoint(circle(5, 5, 1), box(0, 0, 10, 10))).toBe(false); // inside the box
+    expect(loopsDisjoint(box(4, 4, 1, 1), circle(5, 5, 3))).toBe(false); // box inside circle
+  });
+});
+
 describe('solidVolume (test helper) on a known prism', () => {
   it('gives the prism volume, and its negative for an inside-out copy', () => {
     const base = [0, 1, 2, 3].map((i) => ({ ...rect(0, 0, 4, 5)[i]!, z: 0 }));
     const brep = buildPrismBrep(base, { x: 0, y: 0, z: 3 });
-    expect(solidVolume(readTopology(brep))).toBeCloseTo(60, 9);
+    expect(solidVolume(readTopology(brep), brep)).toBeCloseTo(60, 9);
     // Orientation comes from the topology: flipping every face in the shell turns it inside out.
     const reversedShell = brep.replace(/^Sh\n\n0101100\n(.*)$/m, (line) =>
       line.replace(/\+/g, '-'),
     );
-    expect(solidVolume(readTopology(reversedShell))).toBeCloseTo(-60, 9);
+    expect(solidVolume(readTopology(reversedShell), reversedShell)).toBeCloseTo(-60, 9);
   });
 });
 
-const outer = rect(0, 0, 20, 10);
-const holeA = rect(2, 2, 4, 4); // area 16
-const holeB = rect(10, 2, 4, 4); // area 16
+const outer = box(0, 0, 20, 10);
+const holeA = box(2, 2, 4, 4); // area 16
+const holeB = box(10, 2, 4, 4); // area 16
+const roundA = circle(16, 5, 2); // area 4 pi
+const PI = Math.PI;
 
 describe.each([
   { plane: 'XY_Plane' as const },
@@ -105,16 +137,53 @@ describe.each([
     },
     {
       name: 'a pocket deeper than the solid (clipped to a hole), from a sketch above it',
-      cuts: [{ loop: holeA.slice().reverse(), from: -3, to: 9 }],
+      cuts: [{ loop: poly(rect(2, 2, 4, 4).reverse()), from: -3, to: 9 }],
       volume: 1000 - 16 * 5,
     },
-  ])('$name: valid topology and the expected volume', ({ cuts, volume }) => {
-    const prism = { ...base, cuts };
-    const topology = readTopology(buildCutPrismBrep(prism));
+    {
+      name: 'a round through hole',
+      cuts: [{ loop: roundA, from: -Infinity, to: Infinity }],
+      volume: 1000 - 4 * PI * 5,
+    },
+    {
+      name: 'a round blind pocket from the top next to a square one',
+      cuts: [
+        { loop: roundA, from: 3, to: 6 },
+        { loop: holeA, from: 3, to: 6 },
+      ],
+      volume: 1000 - 4 * PI * 3 - 16 * 3,
+    },
+    {
+      name: 'a round recess from the bottom',
+      cuts: [{ loop: roundA, from: 0, to: 2 }],
+      volume: 1000 - 4 * PI * 1,
+    },
+    {
+      name: 'a round outline (cylinder)',
+      outer: circle(0, 0, 4),
+      cuts: [],
+      volume: 16 * PI * 5,
+    },
+    {
+      name: 'a tube (round outline, round through hole)',
+      outer: circle(0, 0, 4),
+      cuts: [{ loop: circle(0, 0, 2), from: -Infinity, to: Infinity }],
+      volume: (16 - 4) * PI * 5,
+    },
+    {
+      name: 'a round outline with a square blind pocket',
+      outer: circle(0, 0, 4),
+      cuts: [{ loop: box(-1, -1, 2, 2), from: 4, to: 6 }],
+      volume: 16 * PI * 5 - 4 * 2,
+    },
+  ])('$name: valid topology and the expected volume', ({ cuts, volume, ...rest }) => {
+    const prism: CutPrism = { ...base, ...('outer' in rest ? { outer: rest.outer } : {}), cuts };
+    const brep = buildCutPrismBrep(prism);
+    const topology = readTopology(brep);
     expect(topology.problems).toEqual([]);
     expect(rootType(topology)).toBe('So');
     expect(cutPrismVolume(prism)).toBeCloseTo(volume, 9);
-    expect(solidVolume(topology)).toBeCloseTo(volume, 9);
+    expect(solidVolume(topology, brep)).toBeCloseTo(volume, 9);
   });
 });
 
@@ -132,12 +201,17 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
     { name: 'a cut below the solid', cut: { loop: holeA, from: -3, to: 0 }, error: /misses/ },
     {
       name: 'a cut touching the outline',
-      cut: { loop: rect(0, 2, 4, 4), from: 3, to: 5 },
+      cut: { loop: box(0, 2, 4, 4), from: 3, to: 5 },
       error: /strictly inside/,
     },
     {
       name: 'a cut outside the outline',
-      cut: { loop: rect(30, 2, 4, 4), from: 3, to: 5 },
+      cut: { loop: box(30, 2, 4, 4), from: 3, to: 5 },
+      error: /strictly inside/,
+    },
+    {
+      name: 'a round cut tangent to the outline',
+      cut: { loop: circle(2, 5, 2), from: 3, to: 5 },
       error: /strictly inside/,
     },
   ])('$name', ({ cut, error }) => {
@@ -145,7 +219,7 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
   });
 
   it('overlapping or touching cuts', () => {
-    for (const other of [rect(4, 4, 4, 4), rect(6, 2, 4, 4)]) {
+    for (const other of [box(4, 4, 4, 4), box(6, 2, 4, 4), circle(7, 4, 1), circle(4, 4, 1)]) {
       expect(() =>
         buildCutPrismBrep({
           ...base,

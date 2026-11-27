@@ -19,6 +19,10 @@ describe('readTopology (checked against real FreeCAD files first)', () => {
     ['Test.FCStd', 'Pad.Shape.brp', 'So'],
     ['Test.FCStd', 'Box.Shape.brp', 'So'],
     ['EngineBlock.FCStd', 'Box.Shape.brp', 'So'],
+    ['Circles.FCStd', 'Pad001.Shape.brp', 'So'], // padded circle: cylinder, circles, seam
+    ['Circles.FCStd', 'Pad.Shape.brp', 'So'], // plate with a round hole
+    ['Circles.FCStd', 'Pocket.Shape.brp', 'Co'], // ...plus a round blind pocket (FreeCAD wraps it)
+    ['Circles.FCStd', 'Sketch002.Shape.brp', 'Wi'], // a sketch circle
   ])('finds no problems in real %s/%s', async (file, entry, root) => {
     const topology = readTopology(await sample(file, entry));
     expect(topology.problems).toEqual([]);

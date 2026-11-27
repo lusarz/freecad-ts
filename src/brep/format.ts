@@ -47,3 +47,57 @@ export function formatLocationEntry(placement: Placement): string {
   ];
   return `1\n${rows.map((row) => `${row.map(real15).join(' ')} \n`).join('')}`;
 }
+
+/**
+ * The `TShapes` section of a `.brp` file, with sub-shape references resolved only once the final
+ * record count is known.
+ *
+ * OCCT numbers TShapes *backwards from the end of the section*: the record written at 1-based
+ * position `p` (in write order) is referenced as `N - p + 1`, where `N` is the TOTAL number of
+ * TShapes in the file (`TopTools_ShapeSet` writes its map in reverse). So the last-written record
+ * (the root solid/wire) is `1`, and in `box-template.ts`'s real FreeCAD file the first edge refers
+ * to its two vertices (positions 1 and 2) as `-34 0 +33 0`. Because `N` isn't known until every
+ * record has been added, records are stored as callbacks and rendered in `render()`.
+ *
+ * (An earlier version computed `N` as the count *so far* at the time each record was added, which
+ * yields "distance back from the current record" numbers. They look plausible, and every
+ * record-count test still passed, but OCCT can't resolve them: FreeCAD fails with
+ * `NCollection_IndexedMap::FindKey`.)
+ */
+export class TShapeTable {
+  private readonly records: ((ref: (position: number) => number) => string)[] = [];
+
+  /** Adds one record. `render` receives `ref(position)`, which turns the write-order position
+   * returned by an earlier `add()` into the number to print. Returns this record's position. */
+  add(render: (ref: (position: number) => number) => string): number {
+    this.records.push(render);
+    return this.records.length;
+  }
+
+  get count(): number {
+    return this.records.length;
+  }
+
+  /** The printed number of the record at `position`. Valid only after the last `add()`. */
+  ref(position: number): number {
+    if (!Number.isInteger(position) || position < 1 || position > this.records.length) {
+      throw new RangeError(`No TShape at position ${position} (have ${this.records.length})`);
+    }
+    return this.records.length - position + 1;
+  }
+
+  /** The records' text, in write order. A record may only reference records written before it
+   * (OCCT reads sub-shapes before the shapes built from them). */
+  render(): string[] {
+    return this.records.map((record, index) =>
+      record((position) => {
+        if (!Number.isInteger(position) || position < 1 || position > index) {
+          throw new RangeError(
+            `TShape ${index + 1} references position ${position}, which is not written before it`,
+          );
+        }
+        return this.ref(position);
+      }),
+    );
+  }
+}

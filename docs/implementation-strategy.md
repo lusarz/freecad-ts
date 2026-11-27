@@ -23,17 +23,23 @@ important finding" first if you haven't.
   end-to-end check against a *rotated* sketch plane in `tests/document-body.test.ts`. See
   `geometry-and-brep.md`'s "Generalizing beyond templating" and "Sketcher geometry and
   constraints" sections for what's grounded in real files vs. derived from first principles.
-  Sketch constraints (`Coincident`/`Horizontal`/`Vertical`/`Distance`) are real,
+  Sketch constraints (`Coincident`/`Horizontal`/`Vertical`/`DistanceX`/`DistanceY`) are real,
   FreeCAD-recognized constraint records — see that doc's note on what "real constraints" means
   here (emitted together with already-consistent geometry, not solved from scratch; no 2D
   constraint solver exists in this library).
 - **Not done**: any other object type (`Part::Cylinder`, booleans, circles/arcs in a sketch,
   chaining multiple pads onto one body), no `GuiDocument.xml`, no dependency graph
   (`Dependencies="0"` always, relying on callers adding objects in a valid order — Body/Sketch/Pad
-  maintain this themselves by construction), and — still — no round-trip-tested *open in a real
-  FreeCAD* (see "Open risks" below; this is the one thing Phase 0 called for that still hasn't
-  happened, and it now matters more, since the sketch/pad geometry code has no real file to check
-  itself against the way `box.ts` does).
+  maintain this themselves by construction).
+- **Verified in a real FreeCAD (2026-11-27, FreeCAD 1.1.4, headless `freecadcmd`)**: a box, a
+  concave 8-sided pad on `XY_Plane` and a rectangle pad on `XZ_Plane` load as valid solids with the
+  expected volumes, FreeCAD's recompute rebuilds each pad from its sketch to the same volume, and
+  the sketches solve without conflicts (`tests/freecad-open.test.ts`, skipped when `freecadcmd`
+  isn't installed). Getting there needed three fixes: the missing empty `<StringHasher2>`
+  (`document-xml-schema.md`), the BRep sub-shape reference numbering in `prism.ts`/`wire.ts` and
+  the `DistanceX`/`DistanceY` constraint codes (both in `geometry-and-brep.md`). Found by the
+  `rc-car` sketch in `~/Arduino/projects/rc-car`, which uses this library for 3D-print parts.
+  Still not checked: opening in the FreeCAD **GUI** (view providers without `GuiDocument.xml`).
 
 ## The shape of the problem
 
@@ -88,18 +94,14 @@ binding. Adding a new supported object type is "add a property schema + a builde
 
 ## Phasing
 
-**Phase 0 — prove the container format, by hand, for one object.** ⚠️ **Still not done** — the
-code now exists (`FreeCADDocument.addBox().toArchive()` produces a complete `.FCStd`), but nobody
-has actually opened its output in a real FreeCAD yet (no local install was available — see "Open
-risks"). Call `new FreeCADDocument().addBox({length,width,height})` and then `saveFCStd(doc,
-"test.FCStd")`, open the result in FreeCAD, and confirm it loads before trusting this further —
-especially:
-  - Does a file with only `Document.xml` (no `GuiDocument.xml`) really open fine in the GUI?
-  - Is an empty `<ElementMap/>`/`ElementMap=""`, and the omitted `StringHasher2`/`*.Map.txt`,
-    really tolerated?
-  - Does `Dependencies="0"` (no `<ObjectDeps>` block) work as implemented?
-  - Does the zip need the `FreeCAD Document` archive comment (not reproduced — see
-    `fcstd-container-format.md`) or any other zip metadata `fflate`'s `zipSync` doesn't produce?
+**Phase 0 — prove the container format, by hand, for one object.** ✅ **Done headless
+(2026-11-27, FreeCAD 1.1.4)** — see "Verified in a real FreeCAD" above. Answers:
+  - Does a file with only `Document.xml` (no `GuiDocument.xml`) open? Yes in `freecadcmd`;
+    **the GUI is still unchecked**.
+  - Empty `<ElementMap/>`/`ElementMap=""` and no `*.Map.txt`: tolerated. Omitted
+    `StringHasher2`: **not** tolerated (now written empty).
+  - `Dependencies="0"` (no `<ObjectDeps>` block): works.
+  - The zip needs no `FreeCAD Document` archive comment; `fflate`'s `zipSync` output loads.
 
 **Phase 1 — container + hand-authored/pre-generated BRep.** ✅ **Done for `Part::Box`, and for a
 straight-edge sketch → single pad workflow** (general N-sided prism, not templated — see
@@ -122,10 +124,10 @@ of the things Phase 0 has not yet confirmed — see above).
 
 ## Open risks / unresolved questions (flagged, not guessed around)
 
-- **Unverified without a real FreeCAD install** (user declined installing it in this research
-  pass): every "should work" claim about *opening* a hand-built file is inferred from source code
-  and the save-side behavior of real files, not confirmed by an actual open-in-FreeCAD round-trip.
-  Phase 0 above exists specifically to close this gap at near-zero cost before deeper investment.
+- **Opening in the FreeCAD GUI** is still unverified (only headless `freecadcmd` has opened
+  generated files so far). The headless check found three bugs that every unit test missed, so
+  run `tests/freecad-open.test.ts` (needs `freecadcmd` on PATH) after any change to the writers,
+  and extend it whenever a new object type is added.
 - **Per-object-type property schemas** beyond `Part::Box`/the few types sampled aren't documented
   here — each new supported FreeCAD type (Part primitives, PartDesign features, Sketcher,
   booleans...) needs its own property list pulled from FreeCAD's source or a fresh real-file

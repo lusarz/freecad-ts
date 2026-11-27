@@ -13,8 +13,10 @@ of it is tested, including geometry verified against real FreeCAD output where a
 to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and numerically where it
 doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,
 `wire.test.ts`). **Still missing**: any other object type, `GuiDocument.xml`, chaining a second
-feature onto one Body — and, importantly, **nobody has yet opened a library-written file in an
-actual FreeCAD** (see `docs/implementation-strategy.md`'s "Open risks"). Read `docs/README.md`
+feature onto one Body. Generated files **do** open in a real FreeCAD 1.1.4 headless
+(`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI is still
+unchecked) — that first open found three bugs no unit test caught, so run it after touching any
+writer. `tests/brep/topology.ts` checks BRep sub-shape references. Read `docs/README.md`
 and `docs/implementation-strategy.md` ("Implementation status") before writing more library code;
 the `docs/` research contains load-bearing findings (FreeCAD does not recompute geometry on file
 open; a top-level object's `Placement` is applied via a single shared BRep `Location` rather than
@@ -67,8 +69,10 @@ them separate:
    templated, since no single real file covers an arbitrary N; verified numerically instead, see
    its own doc comment and `tests/brep/prism.test.ts`), `wire.ts` (a sketch's loose-`Wire` shape —
    `Sketch.render()` uses this, not `prism.ts`), `format.ts` (the two numeric-precision
-   formatters BRep text needs, plus the shared `Locations`-entry writer `box.ts`/`wire.ts` both
-   use). `src/math/` has `Vector3`/`Vector2`/`Quaternion`/`Placement`, including the
+   formatters BRep text needs, the shared `Locations`-entry writer `box.ts`/`wire.ts` both
+   use, and `TShapeTable`, which `prism.ts`/`wire.ts` use to write `TShapes` records and resolve
+   sub-shape references as `N - position + 1` once the total `N` is known — never number them
+   while records are still being added). `src/math/` has `Vector3`/`Vector2`/`Quaternion`/`Placement`, including the
    quaternion→rotation-matrix conversion and the `transformPoint`/`transformDirection` helpers
    that bake a placement directly into geometry (what `Body.pad()` needs — see below).
    `docs/geometry-and-brep.md` establishes, by tracing FreeCAD's actual restore path in
@@ -90,8 +94,8 @@ them separate:
 
 `docs/implementation-strategy.md`'s "Implementation status" section is the source of truth for
 what's actually done vs. planned — check it (and "Open risks" below it) before assuming something
-"should just work," especially: **no one has yet opened a file this library wrote in a real
-FreeCAD** (no local install was available during development).
+"should just work." Unit tests alone have proven insufficient: always also run
+`npx vitest run tests/freecad-open.test.ts` with FreeCAD installed (it is skipped otherwise).
 
 `docs/samples/` holds real `.FCStd` files (one third-party, two official FreeCAD examples) used as
 ground truth during research — and, now, as test fixtures (`tests/brep/box.test.ts` unzips

@@ -207,12 +207,15 @@ closed loop, pinned to the origin, made square via an `Equal` constraint plus on
   Constraining a point `Coincident` to `{geometry: -1, pos: 1}` (that axis's start point) pins it
   to the sketch's local origin — this is exactly how FreeCAD's own "pin to origin" works, and
   `SKETCH_ORIGIN_REF` (`src/sketch/types.ts`) is that exact reference.
-- Numeric `Type` codes actually observed: `Coincident`=1, `Horizontal`=2, `Vertical`=3,
-  `Distance`=7, `Equal`=12. **Only codes seen in a real file are used** (`src/sketch/types.ts`'s
-  `SketchConstraint` union is deliberately limited to `Coincident`/`Horizontal`/`Vertical`/
-  `Distance` — `Equal` wasn't needed once `addRectangle` uses two independent `Distance`
-  constraints for width/height instead of the real sketch's square-specific `Equal`+single
-  `Distance`, so it's not implemented, not because the code is unknown).
+- Numeric `Type` codes (FreeCAD's `Sketcher::ConstraintType` enum): `Coincident`=1,
+  `Horizontal`=2, `Vertical`=3, `Distance`=6, `DistanceX`=7, `DistanceY`=8, `Equal`=12.
+  **Corrected 2026-11-27:** code 7 was first recorded here as `Distance`. The real sample uses it
+  on a *horizontal* edge, where a signed horizontal distance and a plain distance agree, so the
+  mistake was invisible until `addRectangle` put the same code on a vertical edge: FreeCAD 1.1.4
+  reported that height constraint as conflicting with the edge's `Vertical`. `addRectangle` now
+  writes `DistanceX` (width, bottom edge) and `DistanceY` (height, right edge), both signed
+  (`second - first`); `tests/freecad-open.test.ts` checks FreeCAD reads them back and solves the
+  sketch. `Equal` isn't implemented (not needed by `addRectangle`).
 
 See `docs/implementation-strategy.md`'s scoping note on what "real constraints" means in this
 library: constraints are emitted *together with* already-consistent geometry (computed directly,
@@ -245,12 +248,32 @@ byte-encoding by hand only pays off for a deliberately narrow "primitives only, 
 sketches" MVP, and even then should be scoped explicitly as a limitation, not grown into a
 parallel geometry kernel over time. See `implementation-strategy.md`.
 
+## Sub-shape reference numbering (corrected 2026-11-27)
+
+Inside `TShapes`, a record refers to its sub-shapes (`-34 0 +33 0 *`) by **`N - p + 1`**, where
+`p` is the sub-shape's 1-based write-order position and `N` is the **total** number of TShapes in
+the file (OCCT writes its shape map in reverse, so the last record, the root, is `1`). The first
+`prism.ts`/`wire.ts` implementation used the count *so far* instead of `N`, which produces "distance
+back from the current record" numbers: every edge of a sketch referred to `-11 0 +12 0`. All
+record-count and geometry tests still passed, but OCCT can't resolve them (FreeCAD 1.1.4:
+`Reading failed from embedded file: Pad.Shape.brp`, OCCT `NCollection_IndexedMap::FindKey`).
+`TShapeTable` (`src/brep/format.ts`) now resolves references only after the last record is added;
+`tests/brep/topology.ts` parses a `.brp`, resolves references the OCCT way and checks child types,
+edge endpoints and closed wires — validated against real FreeCAD sketch/pad/box files before
+being pointed at generated ones.
+
+Note that real FreeCAD pads also use *located* references (`+24 5 -24 7`: the same bottom vertex
+reused for the top through a translation `Location`); this library never writes those.
+
 ## What can be skipped / stubbed safely
 
 - **`<ElementMap>` / `<ElementMap2>` / `StringHasher`**: topological-naming-problem (TNP)
   robustness metadata. Confirmed from source + samples that an **empty** `<ElementMap/>` is valid
-  (seen as-is on a plain `Part::Box`). Skip populating these for an MVP — the cost is reduced
-  robustness of feature-chain references *inside FreeCAD* after further edits, not load failure.
+  (seen as-is on a plain `Part::Box`, and accepted by FreeCAD 1.1.4 on generated files). Skip
+  *populating* these for an MVP — the cost is reduced robustness of feature-chain references
+  *inside FreeCAD* after further edits, not load failure. **But the empty `<StringHasher2>`
+  element must still be written** (see `document-xml-schema.md`; omitting it makes FreeCAD load
+  nothing).
 - **`*.Shape.Map.txt`** side files — same TNP bookkeeping, same "safe to omit" conclusion, confirmed
   by their total absence on simple (non-boolean) objects like a bare `Box` or `Cylinder` in the
   samples (they only appear for objects that resulted from boolean ops like `Cut`/`Fusion`/`Common`).

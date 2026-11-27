@@ -55,10 +55,14 @@ This backs the topological-naming "element map" string interning table (see
 (`<StringHasher2>`); above a size threshold it's spilled to a side file
 (`<StringHasher2 file="StringHasher.Table.txt"/>`, seen in `EngineBlock.FCStd`).
 
-**For an MVP writer: emit `<StringHasher saveall="0" threshold="0" count="0" new="1"/>` and
-omit `<StringHasher2>` entirely** (or emit it with `count="0"` and empty CDATA). This table only
-matters for topological-naming robustness under later edits inside FreeCAD, not for a shape to
-load and display correctly.
+**For an MVP writer: emit `<StringHasher saveall="0" threshold="0" count="0" new="1"/>`
+followed by an empty `<StringHasher2  count="0">` (empty CDATA).** The table itself only matters
+for topological-naming robustness under later edits inside FreeCAD, but the *element* is required:
+**corrected 2026-11-27** — this page originally said `<StringHasher2>` could be omitted. Opening
+such a file in FreeCAD 1.1.4 fails with `Invalid Document.xml: End of document reached` and
+loads no objects, because with `new="1"` the restore code reads the next `StringHasher2` element
+unconditionally and scans to the end of the file looking for it. `tests/freecad-open.test.ts`
+guards this.
 
 ## `<Properties>` — document-level metadata
 

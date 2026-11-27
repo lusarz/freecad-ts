@@ -33,7 +33,7 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
     const bodyObjectXml = xml.slice(xml.indexOf(`<Object name="${body.name}">`));
     expect(bodyObjectXml).toContain(`<Link value="${padName}"/>`); // Tip
 
-    // Constraints: closing-loop coincidents (4) + origin anchor (1) + H/V (4) + Distance (2) = 11.
+    // Constraints: closing-loop coincidents (4) + origin anchor (1) + H/V (4) + DistanceX/DistanceY (2) = 11.
     expect(xml).toMatch(/<ConstraintList count="11">/);
     // Geometry: 4 line segments.
     expect(xml).toMatch(/<GeometryList count="4">/);

@@ -18,8 +18,11 @@ export interface DocumentMetadata {
  * - `Dependencies="0"` — no `<ObjectDeps>` graph is emitted. This is valid as long as `objects`
  *   is already given in a topological order (referenced/parent objects before the objects that
  *   reference them), which callers (`FreeCADDocument`) are responsible for maintaining.
- * - `<StringHasher>` is emitted empty (`new="1" count="0"`) with no `<StringHasher2>` — safe
- *   per docs/geometry-and-brep.md ("What can be skipped / stubbed safely").
+ * - `<StringHasher>` is emitted empty (`new="1" count="0"`), followed by an empty
+ *   `<StringHasher2 count="0">`. The `<StringHasher2>` element is NOT optional: with `new="1"`,
+ *   FreeCAD's `StringHasher::Restore` reads it unconditionally, and without it FreeCAD 1.1 fails
+ *   with "Invalid Document.xml: End of document reached" and loads no objects at all (found by
+ *   opening a generated file in FreeCAD 1.1.4; tests/freecad-open.test.ts guards it).
  * - No `<_Property>` transient-property declarations (`FileName`/`Tip`/`TransientDir`) — they're
  *   runtime-only placeholders FreeCAD regenerates itself; omitting them is unverified against a
  *   real FreeCAD open (see docs/implementation-strategy.md "Open risks") but should be harmless,
@@ -62,6 +65,7 @@ export function renderDocumentXml(
     '<Document SchemaVersion="4" ProgramVersion="freecad-ts" FileVersion="1" StringHasher="1">',
   );
   lines.push('  <StringHasher saveall="0" threshold="0" count="0" new="1"/>');
+  lines.push('  <StringHasher2  count="0">', '<![CDATA[', ']]>', '  </StringHasher2>');
   lines.push(`  <Properties Count="${documentProperties.length}" TransientCount="0">`);
   for (const prop of documentProperties) {
     lines.push(renderProperty(prop, '    '));

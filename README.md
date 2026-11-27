@@ -8,11 +8,11 @@ zip+XML project format.
 workflow (straight-edge profiles, one sketch + one pad per body) — both have geometry verified
 against real FreeCAD output, byte-for-byte where a real file exists to check against
 (`Part::Box`) and numerically where it doesn't (the general prism/wire writers the sketch/pad
-workflow needs). No other object type exists yet, there's no `GuiDocument.xml`/view-state
-support, and nobody has yet opened a file this library wrote in an actual FreeCAD (no local
-install was available during development — see
-[`docs/implementation-strategy.md`](./docs/implementation-strategy.md)'s "Open risks" and "Phase
-0"). Treat that as the next thing to do before relying on this for anything real.
+workflow needs). Generated files open in a real FreeCAD 1.1.4 (headless `freecadcmd`): valid
+solids, expected volumes, and FreeCAD's recompute agrees with the stored geometry
+(`tests/freecad-open.test.ts`, which runs when `freecadcmd` is installed). No other object type
+exists yet, there's no `GuiDocument.xml`/view-state support, and opening in the FreeCAD GUI is
+still unchecked — see [`docs/implementation-strategy.md`](./docs/implementation-strategy.md).
 
 ```ts
 import { FreeCADDocument, saveFCStd } from '@lusarz/freecad-ts';

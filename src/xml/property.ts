@@ -215,7 +215,9 @@ function renderConstraint(constraint: SketchConstraint, indent: string): string 
       return base(2, 0, { geometry: constraint.geometry, pos: 0 }, UNUSED_REF);
     case 'Vertical':
       return base(3, 0, { geometry: constraint.geometry, pos: 0 }, UNUSED_REF);
-    case 'Distance':
+    case 'DistanceX':
       return base(7, constraint.value, constraint.first, constraint.second);
+    case 'DistanceY':
+      return base(8, constraint.value, constraint.first, constraint.second);
   }
 }

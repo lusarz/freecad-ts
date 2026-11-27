@@ -58,7 +58,8 @@ export class Sketch implements ObjectBuilder {
 
   /** Adds a closed rectangular profile and the constraints that fully define it: 4 coincident
    * constraints closing the loop, 1 pinning a corner to the sketch origin, Horizontal/Vertical on
-   * each side, and 2 Distance constraints fixing width and height — see `SketchConstraint`. */
+   * each side, a DistanceX fixing the width (bottom edge) and a DistanceY fixing the height (right
+   * edge) — see `SketchConstraint`. */
   addRectangle(x: number, y: number, width: number, height: number): this {
     if (!(width > 0) || !(height > 0)) {
       throw new RangeError(`Rectangle width/height must be positive (got ${width}x${height})`);
@@ -90,13 +91,13 @@ export class Sketch implements ObjectBuilder {
     this.constraints.push({ kind: 'Vertical', geometry: base + 1 });
     this.constraints.push({ kind: 'Vertical', geometry: base + 3 });
     this.constraints.push({
-      kind: 'Distance',
+      kind: 'DistanceX',
       first: { geometry: base, pos: 1 },
       second: { geometry: base, pos: 2 },
       value: width,
     });
     this.constraints.push({
-      kind: 'Distance',
+      kind: 'DistanceY',
       first: { geometry: base + 1, pos: 1 },
       second: { geometry: base + 1, pos: 2 },
       value: height,

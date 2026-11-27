@@ -1,0 +1,141 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { FreeCADDocument } from '../src/document/document.js';
+import { saveFCStd } from '../src/save.js';
+
+/**
+ * Opens a library-written file in a real FreeCAD (`freecadcmd`) — the check the rest of the
+ * suite can't do. Skipped when `freecadcmd` isn't on PATH (e.g. CI). Set FREECADCMD to use a
+ * different binary. First run against FreeCAD 1.1.4 found two bugs no other test caught: a
+ * missing `<StringHasher2>` (FreeCAD loaded no objects) and wrong sub-shape references in the
+ * prism/wire BRep writers (OCCT: `NCollection_IndexedMap::FindKey`).
+ */
+const FREECADCMD = process.env.FREECADCMD ?? 'freecadcmd';
+const hasFreecad = (() => {
+  try {
+    execFileSync(FREECADCMD, ['--version'], { stdio: 'ignore', timeout: 60_000 });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+// Prints one JSON line per object with a shape: as loaded from the file, then after FreeCAD
+// recomputes the document (which rebuilds each Pad from its sketch).
+const PROBE = `
+import FreeCAD, json, sys
+doc = FreeCAD.openDocument(sys.argv[-1])
+def info(o):
+    s = o.Shape
+    return {"null": s.isNull(), "valid": (not s.isNull()) and s.isValid(), "volume": 0 if s.isNull() else s.Volume,
+            "solids": 0 if s.isNull() else len(s.Solids), "type": None if s.isNull() else s.ShapeType}
+loaded = {o.Name: dict(info(o), typeId=o.TypeId) for o in doc.Objects if hasattr(o, "Shape")}
+doc.recompute()
+for o in doc.Objects:
+    if o.Name in loaded:
+        loaded[o.Name]["recomputed"] = info(o)
+    if o.TypeId == "Sketcher::SketchObject":
+        # solve(): 0 = solved; negative = conflicting/redundant/failed (FreeCAD only prints those)
+        loaded[o.Name]["solve"] = o.solve()
+        loaded[o.Name]["constraints"] = [c.Type for c in o.Constraints]
+print("RESULT " + json.dumps({"count": len(doc.Objects), "objects": loaded}), flush=True)
+`;
+
+interface ShapeInfo {
+  null: boolean;
+  valid: boolean;
+  volume: number;
+  solids: number;
+  type: string | null;
+}
+interface Probe {
+  count: number;
+  objects: Record<
+    string,
+    ShapeInfo & { typeId: string; recomputed: ShapeInfo; solve?: number; constraints?: string[] }
+  >;
+}
+
+describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
+  let dir: string | undefined;
+  afterAll(async () => {
+    if (dir) await rm(dir, { recursive: true });
+  });
+
+  async function openInFreecad(doc: FreeCADDocument): Promise<Probe> {
+    dir ??= await mkdtemp(join(tmpdir(), 'freecad-ts-open-'));
+    const file = join(dir, `doc-${Math.random().toString(36).slice(2)}.FCStd`);
+    const script = join(dir, 'probe.py');
+    await saveFCStd(doc, file);
+    await writeFile(script, PROBE);
+    const out = execFileSync(FREECADCMD, [script, file], { encoding: 'utf8', timeout: 120_000 });
+    const line = out.split('\n').find((l) => l.startsWith('RESULT '));
+    if (!line) throw new Error(`No RESULT from FreeCAD:\n${out}`);
+    return JSON.parse(line.slice('RESULT '.length)) as Probe;
+  }
+
+  it('loads a box, a concave pad on XY and a pad on XZ with valid stored shapes', async () => {
+    const doc = new FreeCADDocument({ label: 'Open test' });
+    doc.addBox({ length: 10, width: 20, height: 30 });
+
+    const u = doc.addBody();
+    const uSketch = u.newSketch('XY_Plane');
+    const pts = [
+      [0, 0],
+      [2, 0],
+      [2, 8],
+      [10, 8],
+      [10, 0],
+      [12, 0],
+      [12, 10],
+      [0, 10],
+    ] as const;
+    pts.forEach(([x, y], i) => {
+      const [nx, ny] = pts[(i + 1) % pts.length]!;
+      uSketch.addLine({ x, y }, { x: nx, y: ny });
+    });
+    u.pad(uSketch, { length: 5 });
+
+    const r = doc.addBody();
+    const rSketch = r.newSketch('XZ_Plane');
+    rSketch.addRectangle(0, 0, 4, 6);
+    r.pad(rSketch, { length: 3 });
+
+    const result = await openInFreecad(doc);
+    const shape = (name: string) => result.objects[name]!;
+    expect(result.count).toBeGreaterThan(0);
+
+    const uArea = 12 * 10 - 8 * 8;
+    for (const [name, volume] of [
+      ['Box', 6000],
+      ['Pad', uArea * 5],
+      ['Pad001', 4 * 6 * 3],
+    ] as const) {
+      expect(shape(name), name).toMatchObject({
+        null: false,
+        valid: true,
+        solids: 1,
+        type: 'Solid',
+      });
+      expect(shape(name).volume, name).toBeCloseTo(volume, 6);
+      expect(shape(name).recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+    }
+    for (const name of ['Sketch', 'Sketch001']) {
+      expect(shape(name), name).toMatchObject({ null: false, valid: true, type: 'Wire', solve: 0 });
+    }
+    // addRectangle's constraints must read back as written, and solve without conflicts (the
+    // height used to be written as DistanceX, which conflicts with its edge's Vertical).
+    expect(shape('Sketch001').constraints).toEqual([
+      ...Array<string>(5).fill('Coincident'),
+      'Horizontal',
+      'Horizontal',
+      'Vertical',
+      'Vertical',
+      'DistanceX',
+      'DistanceY',
+    ]);
+  }, 180_000);
+});

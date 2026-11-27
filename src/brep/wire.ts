@@ -1,6 +1,6 @@
 import type { Placement } from '../math/placement.js';
 import type { Vector3 } from '../math/vector3.js';
-import { formatLocationEntry, real15 } from './format.js';
+import { formatLocationEntry, real15, TShapeTable } from './format.js';
 
 /**
  * Builds the OCCT ASCII BRep text for a closed planar polygon as a loose `Wire` — no `Face`, no
@@ -42,13 +42,13 @@ export function buildWireBrep(points: readonly Vector3[], placement: Placement):
  * just vertices + 3D-line edges + one closed wire. */
 class WireBuilder {
   private readonly curves: string[] = [];
-  private readonly tshapes: string[] = [];
+  private readonly tshapes = new TShapeTable();
 
   addVertex(point: Vector3): number {
-    this.tshapes.push(
-      `Ve\n0.000000100000000\n${real15(point.x)} ${real15(point.y)} ${real15(point.z)}\n0 0\n\n0101101\n*`,
+    return this.tshapes.add(
+      () =>
+        `Ve\n0.000000100000000\n${real15(point.x)} ${real15(point.y)} ${real15(point.z)}\n0 0\n\n0101101\n*`,
     );
-    return this.tshapes.length;
   }
 
   addEdge(
@@ -61,22 +61,18 @@ class WireBuilder {
     this.curves.push(
       `1 ${real15(point.x)} ${real15(point.y)} ${real15(point.z)} ${real15(dir.x)} ${real15(dir.y)} ${real15(dir.z)} `,
     );
-    this.tshapes.push(
-      `Ed\n ${real15(1e-7)} 1 1 0\n1  ${this.curves.length} 0 ${real15(0)} ${real15(len)}\n0\n\n0101000\n` +
-        `-${this.position(endVertex)} 0 +${this.position(startVertex)} 0 *`,
+    const curveIndex = this.curves.length;
+    return this.tshapes.add(
+      (ref) =>
+        `Ed\n ${real15(1e-7)} 1 1 0\n1  ${curveIndex} 0 ${real15(0)} ${real15(len)}\n0\n\n0101000\n` +
+        `-${ref(endVertex)} 0 +${ref(startVertex)} 0 *`,
     );
-    return this.tshapes.length;
   }
 
   addWire(edges: readonly number[]): number {
-    const refs = edges.map((e) => `+${this.position(e)} 0`).join(' ');
-    this.tshapes.push(`Wi\n\n0101100\n${refs} *`);
-    return this.tshapes.length;
-  }
-
-  /** See `PrismBuilder.position`'s doc comment (prism.ts) — same backward-counting convention. */
-  private position(writeOrderIndex: number): number {
-    return this.tshapes.length - writeOrderIndex + 1;
+    return this.tshapes.add(
+      (ref) => `Wi\n\n0101100\n${edges.map((e) => `+${ref(e)} 0`).join(' ')} *`,
+    );
   }
 
   render(rootWire: number, placement: Placement): string {
@@ -92,10 +88,10 @@ class WireBuilder {
       'Surfaces 0',
       'Triangulations 0',
       '',
-      `TShapes ${this.tshapes.length}`,
-      ...this.tshapes,
+      `TShapes ${this.tshapes.count}`,
+      ...this.tshapes.render(),
       '',
-      `+${this.position(rootWire)} 1`,
+      `+${this.tshapes.ref(rootWire)} 1`,
     ];
     return lines.join('\n');
   }

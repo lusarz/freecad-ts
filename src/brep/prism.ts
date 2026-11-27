@@ -1,5 +1,5 @@
 import type { Vector3 } from '../math/vector3.js';
-import { real15, real17 } from './format.js';
+import { real15, real17, TShapeTable } from './format.js';
 
 /**
  * Builds the complete OCCT ASCII BRep text for a general right prism: an N-sided planar polygon
@@ -178,7 +178,7 @@ class PrismBuilder {
   private readonly curve2ds: string[] = [];
   private readonly curves: string[] = [];
   private readonly surfaces: string[] = [];
-  private readonly tshapes: string[] = [];
+  private readonly tshapes = new TShapeTable();
 
   addPlane(point: Vector3, normal: Vector3, uDir: Vector3, vDir: Vector3): PlaneRef {
     this.surfaces.push(`1 ${point3(point)} ${dir3(normal)} ${dir3(uDir)} ${dir3(vDir)} `);
@@ -186,8 +186,9 @@ class PrismBuilder {
   }
 
   addVertex(point: Vector3): number {
-    this.tshapes.push(`Ve\n0.000000100000000\n${vertexPoint3(point)}\n0 0\n\n0101101\n*`);
-    return this.tshapes.length;
+    return this.tshapes.add(
+      () => `Ve\n0.000000100000000\n${vertexPoint3(point)}\n0 0\n\n0101101\n*`,
+    );
   }
 
   /** Adds a 3D line curve + its edge record (with pcurve representations on both bordering
@@ -204,44 +205,36 @@ class PrismBuilder {
       return `2  ${this.curve2ds.length} ${face.index} 0 ${real15(0)} ${real15(spec.len)}`;
     });
 
-    this.tshapes.push(
-      `Ed\n ${real15(1e-7)} 1 1 0\n` +
+    return this.tshapes.add(
+      (ref) =>
+        `Ed\n ${real15(1e-7)} 1 1 0\n` +
         `1  ${curveIndex} 0 ${real15(0)} ${real15(spec.len)}\n` +
         `${pcurveLines.join('\n')}\n0\n\n0101000\n` +
-        `-${this.position(spec.endVertex)} 0 +${this.position(spec.startVertex)} 0 *`,
+        `-${ref(spec.endVertex)} 0 +${ref(spec.startVertex)} 0 *`,
     );
-    return this.tshapes.length;
   }
 
   addWire(edges: readonly WireEdgeRef[]): number {
-    const refs = edges.map((e) => `${e.forward ? '+' : '-'}${this.position(e.edge)} 0`).join(' ');
-    this.tshapes.push(`Wi\n\n0101100\n${refs} *`);
-    return this.tshapes.length;
+    return this.tshapes.add(
+      (ref) =>
+        `Wi\n\n0101100\n${edges.map((e) => `${e.forward ? '+' : '-'}${ref(e.edge)} 0`).join(' ')} *`,
+    );
   }
 
   addFace(surface: PlaneRef, wire: number): number {
-    this.tshapes.push(
-      `Fa\n0  ${real15(1e-7)} ${surface.index} 0\n\n0101000\n+${this.position(wire)} 0 *`,
+    return this.tshapes.add(
+      (ref) => `Fa\n0  ${real15(1e-7)} ${surface.index} 0\n\n0101000\n+${ref(wire)} 0 *`,
     );
-    return this.tshapes.length;
   }
 
   addShell(faces: readonly number[]): number {
-    const refs = faces.map((f) => `+${this.position(f)} 0`).join(' ');
-    this.tshapes.push(`Sh\n\n0101100\n${refs} *`);
-    return this.tshapes.length;
+    return this.tshapes.add(
+      (ref) => `Sh\n\n0101100\n${faces.map((f) => `+${ref(f)} 0`).join(' ')} *`,
+    );
   }
 
   addSolid(shell: number): number {
-    this.tshapes.push(`So\n\n1100000\n+${this.position(shell)} 0 *`);
-    return this.tshapes.length;
-  }
-
-  /** Converts a 1-based write-order position into the backward-counting index the `.brp` format
-   * actually uses once the final record count is known — see docs/geometry-and-brep.md /
-   * box-template.ts's doc comment for how this convention was discovered. */
-  private position(writeOrderIndex: number): number {
-    return this.tshapes.length - writeOrderIndex + 1;
+    return this.tshapes.add((ref) => `So\n\n1100000\n+${ref(shell)} 0 *`);
   }
 
   render(rootSolid: number): string {
@@ -262,10 +255,10 @@ class PrismBuilder {
       ...this.surfaces,
       'Triangulations 0',
       '',
-      `TShapes ${this.tshapes.length}`,
-      ...this.tshapes,
+      `TShapes ${this.tshapes.count}`,
+      ...this.tshapes.render(),
       '',
-      `+${this.position(rootSolid)} 1`,
+      `+${this.tshapes.ref(rootSolid)} 1`,
     ];
     return lines.join('\n');
   }

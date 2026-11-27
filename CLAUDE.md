@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `freecad-ts` is a TypeScript library for writing `.FCStd` files that FreeCAD can open natively —
 i.e. generating FreeCAD's own zip+XML project format directly, not exporting through a neutral
 format like STEP. **Current scope**: `FreeCADDocument.addBox()` (`Part::Box`), and a FreeCAD-like
-sketch-then-pad workflow — `addBody()` → `body.newSketch(planeName)` → `sketch.addRectangle(...)`
+sketch-then-pad workflow — `addBody({ placement? })` → `body.newSketch(planeName)` → `sketch.addRectangle(...)`
 → `body.pad(sketch, { length })` → `body.pocket(sketch2, { length } | { throughAll })` —
 sketch loops are straight-edged polygons or full circles (`addCircle`; no arcs), several per sketch,
 with an optional `offset`; one Pad per Body
@@ -28,7 +28,8 @@ and `docs/implementation-strategy.md` ("Implementation status") before writing m
 the `docs/` research contains load-bearing findings (FreeCAD does not recompute geometry on file
 open; a top-level object's `Placement` is applied via a single shared BRep `Location` rather than
 baked into geometry, but a `PartDesign::Pad`'s _isn't_ — it bakes its sketch plane's placement
-directly into geometry instead, since a Pad's own `Placement` property is always identity) that
+directly into geometry instead, since a Pad's own `Placement` property is always identity; a placed
+Body's own shape is its Tip's with the body placement as the root `Location` — `placeBrepRoot`) that
 should drive the design, not be rediscovered.
 
 ## Commands

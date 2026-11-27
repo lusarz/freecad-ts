@@ -32,6 +32,7 @@ export { IDENTITY_PLACEMENT, axisAngle, type Placement } from './math/placement.
 export {
   IDENTITY_QUATERNION,
   quaternionToRotationMatrix,
+  rotationFromAxisAngle,
   type Quaternion,
   type RotationMatrix3,
 } from './math/quaternion.js';

@@ -41,6 +41,9 @@ important finding" first if you haven't.
 - **Done (2026-11-27)**: **nested cuts** — a cut strictly inside another (bearing seat with an
   axle hole through its floor, counterbore, seat over a bottom recess), in any pocket order.
   `cut-prism.ts` works on a loop containment tree; see `geometry-and-brep.md`, "Nested cuts".
+- **Done (2026-11-27)**: **Body placement** — `addBody({ placement })` (with
+  `rotationFromAxisAngle`) positions a whole Body; everything inside stays body-local, as in a real
+  file. See `geometry-and-brep.md`, "Body placement". (No `App::Part` grouping yet.)
 - **Not done**: any other object type (`Part::Cylinder`, general booleans, arcs in a sketch
   (slots, rounded corners), a second Pad on one Body, pockets on another plane or
   partly overlapping/touching cuts), no

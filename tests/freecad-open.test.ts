@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { FreeCADDocument } from '../src/document/document.js';
+import { rotationFromAxisAngle } from '../src/math/quaternion.js';
 import { saveFCStd } from '../src/save.js';
 
 /**
@@ -32,7 +33,9 @@ doc = FreeCAD.openDocument(sys.argv[-1])
 def info(o):
     s = o.Shape
     return {"null": s.isNull(), "valid": (not s.isNull()) and s.isValid(), "volume": 0 if s.isNull() else s.Volume,
-            "solids": 0 if s.isNull() else len(s.Solids), "type": None if s.isNull() else s.ShapeType}
+            "solids": 0 if s.isNull() else len(s.Solids), "type": None if s.isNull() else s.ShapeType,
+            "bbox": None if s.isNull() else [s.BoundBox.XMin, s.BoundBox.YMin, s.BoundBox.ZMin,
+                                             s.BoundBox.XMax, s.BoundBox.YMax, s.BoundBox.ZMax]}
 loaded = {o.Name: dict(info(o), typeId=o.TypeId) for o in doc.Objects if hasattr(o, "Shape")}
 # Before recompute: "Touched" here is what makes the GUI ask to recompute on open
 touched = [o.Name for o in doc.Objects if "Touched" in o.State]
@@ -58,6 +61,7 @@ interface ShapeInfo {
   volume: number;
   solids: number;
   type: string | null;
+  bbox: number[] | null;
 }
 interface Probe {
   count: number;
@@ -376,6 +380,59 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
       expect(shape.volume, name).toBeCloseTo(volume, 6);
       expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+    }
+  }, 180_000);
+
+  it('loads placed Bodies at their placement, matching what FreeCAD rebuilds', async () => {
+    const doc = new FreeCADDocument({ label: 'Placement test' });
+
+    // The real-file case: Body at (100, 50, 10), turned 90 degrees about Z.
+    const turned = doc.addBody({
+      placement: {
+        position: { x: 100, y: 50, z: 10 },
+        rotation: rotationFromAxisAngle({ x: 0, y: 0, z: 1 }, 90),
+      },
+    });
+    const base = turned.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 20, 10);
+    turned.pad(base, { length: 5 });
+    const hole = turned.newSketch('XY_Plane', { offset: 5 });
+    hole.addCircle({ x: 10, y: 5 }, 2);
+    turned.pocket(hole, { throughAll: true });
+
+    // A skewed one: 30 degrees about (1, 1, 0), sketched on XZ.
+    const skewed = doc.addBody({
+      placement: {
+        position: { x: -20, y: 5, z: 7 },
+        rotation: rotationFromAxisAngle({ x: 1, y: 1, z: 0 }, 30),
+      },
+    });
+    const side = skewed.newSketch('XZ_Plane');
+    side.addCircle({ x: 0, y: 0 }, 6);
+    skewed.pad(side, { length: 4 });
+    const seat = skewed.newSketch('XZ_Plane', { offset: 4 });
+    seat.addRectangle(-2, -2, 4, 4);
+    skewed.pocket(seat, { length: 1 });
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    const shape = (name: string) => result.objects[name]!;
+    const close = (actual: number[] | null, expected: readonly number[], what: string) =>
+      expected.forEach((v, k) => expect(actual![k], `${what}[${k}]`).toBeCloseTo(v, 6));
+
+    // Features stay local; the Body carries the placement.
+    close(shape('Pad').bbox, [0, 0, 0, 20, 10, 5], 'Pad');
+    close(shape('Body').bbox, [90, 50, 10, 100, 70, 15], 'Body');
+    expect(shape('Body').volume).toBeCloseTo(1000 - 4 * Math.PI * 5, 6);
+    expect(shape('Body001').volume).toBeCloseTo(36 * Math.PI * 4 - 16, 6);
+    for (const name of ['Body', 'Pocket', 'Body001', 'Pocket001']) {
+      expect(shape(name), name).toMatchObject({ null: false, valid: true, solids: 1 });
+      expect(shape(name).recomputed.volume, `${name} recomputed`).toBeCloseTo(
+        shape(name).volume,
+        6,
+      );
+      close(shape(name).recomputed.bbox, shape(name).bbox!, `${name} recomputed bbox`);
     }
   }, 180_000);
 });

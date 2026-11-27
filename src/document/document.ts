@@ -37,6 +37,11 @@ export interface AddBoxOptions {
 export interface AddBodyOptions {
   readonly name?: string;
   readonly label?: string;
+  /** Where the Body sits in the document (default: identity). Sketches and features are still
+   * given in body-local coordinates and move with it. Build the rotation with
+   * `rotationFromAxisAngle`, e.g. `{ position: { x: 100, y: 0, z: 0 }, rotation:
+   * rotationFromAxisAngle({ x: 0, y: 0, z: 1 }, 90) }`. */
+  readonly placement?: Placement;
 }
 
 export class FreeCADDocument {
@@ -108,7 +113,7 @@ export class FreeCADDocument {
     for (const originObject of buildOriginObjects(originNames)) {
       this.objectBuilders.push({ name: originObject.name, render: () => originObject });
     }
-    return new Body(this.context, name, originNames, options.label ?? name);
+    return new Body(this.context, name, originNames, options.label ?? name, options.placement);
   }
 
   /** Renders every file this document needs: `Document.xml` plus one `.brp` per shape property. */

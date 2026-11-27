@@ -1,5 +1,5 @@
 import { quaternionToRotationMatrix } from '../math/quaternion.js';
-import type { Placement } from '../math/placement.js';
+import { IDENTITY_PLACEMENT, type Placement } from '../math/placement.js';
 
 /**
  * Number formatting for OCCT's ASCII BRep format.
@@ -100,4 +100,20 @@ export class TShapeTable {
       }),
     );
   }
+}
+
+/**
+ * Returns `brep` (as written by this library's solid writers: one identity `Locations` entry,
+ * referenced only by the root shape) with that entry replaced by `placement` — moving the whole
+ * shape without touching its geometry. This is how a real FreeCAD 1.1.4 file stores a placed
+ * `PartDesign::Body`'s `Shape`: its Tip's shape, with the body's placement as the root's location
+ * (docs/geometry-and-brep.md, "Body placement").
+ */
+export function placeBrepRoot(brep: string, placement: Placement): string {
+  const identity = `Locations 1\n${formatLocationEntry(IDENTITY_PLACEMENT)}`;
+  const at = brep.indexOf(identity);
+  if (at < 0 || brep.indexOf(identity, at + 1) >= 0) {
+    throw new Error('Expected a BRep with a single identity Locations entry');
+  }
+  return brep.replace(identity, `Locations 1\n${formatLocationEntry(placement)}`);
 }

@@ -17,15 +17,21 @@ exists yet, there's no `GuiDocument.xml`/view-state support, and the FreeCAD GUI
 checked by hand — see [`docs/implementation-strategy.md`](./docs/implementation-strategy.md).
 
 ```ts
-import { FreeCADDocument, saveFCStd } from '@lusarz/freecad-ts';
+import { FreeCADDocument, rotationFromAxisAngle, saveFCStd } from '@lusarz/freecad-ts';
 
 const doc = new FreeCADDocument({ label: 'My Part' });
 
 // Part::Box, directly:
 doc.addBox({ length: 10, width: 20, height: 30 });
 
-// ...or build a Body the way you would in FreeCAD: sketch, then pad.
-const body = doc.addBody();
+// ...or build a Body the way you would in FreeCAD: sketch, then pad. A Body can be placed
+// anywhere (rotationFromAxisAngle builds the rotation); sketches stay body-local.
+const body = doc.addBody({
+  placement: {
+    position: { x: 50, y: 0, z: 0 },
+    rotation: rotationFromAxisAngle({ x: 0, y: 0, z: 1 }, 90),
+  },
+});
 const sketch = body.newSketch('XY_Plane');
 sketch.addRectangle(0, 0, 40, 20);
 body.pad(sketch, { length: 10 });

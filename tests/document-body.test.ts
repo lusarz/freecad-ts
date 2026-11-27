@@ -2,6 +2,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { FreeCADDocument } from '../src/document/document.js';
 import { StandardPlane } from '../src/document/origin.js';
+import { rotationFromAxisAngle } from '../src/math/quaternion.js';
 
 describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
   it('builds a Body with its Origin/planes, a rectangular sketch, and a pad', () => {
@@ -334,5 +335,61 @@ describe('nested pockets', () => {
     const buried = body.newSketch('XY_Plane', { offset: 3 }); // cuts z 1..3 under the seat floor
     buried.addCircle({ x: 8, y: 10 }, 1.5);
     expect(() => body.pocket(buried, { length: 2 })).toThrow(/enclosed void/);
+  });
+});
+
+describe('Body placement', () => {
+  const placement = {
+    position: { x: 100, y: 50, z: 10 },
+    rotation: rotationFromAxisAngle({ x: 0, y: 0, z: 1 }, 90),
+  };
+
+  it('rotationFromAxisAngle matches what FreeCAD writes for Rotation(Z, 90)', () => {
+    const q = placement.rotation;
+    expect(q.x).toBeCloseTo(0, 15);
+    expect(q.y).toBeCloseTo(0, 15);
+    expect(q.z).toBeCloseTo(0.7071067811865475, 15);
+    expect(q.w).toBeCloseTo(0.7071067811865476, 15);
+  });
+
+  it("writes the Body's Placement and its Shape's root location; everything inside stays local", () => {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody({ placement });
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addRectangle(0, 0, 20, 10);
+    const pad = body.pad(sketch, { length: 5 });
+    const files = doc.toFiles();
+    const xml = files.get('Document.xml')!;
+
+    expect(propertyXml(objectXml(xml, body.name), 'Placement')).toContain(
+      'Px="100.0000000000000000" Py="50.0000000000000000" Pz="10.0000000000000000"',
+    );
+    for (const name of [sketch.name, pad]) {
+      expect(propertyXml(objectXml(xml, name), 'Placement'), name).toContain(
+        'Px="0.0000000000000000" Py="0.0000000000000000" Pz="0.0000000000000000"',
+      );
+    }
+    // Same rows as the real FreeCAD 1.1.4 Body.Shape.brp for this placement.
+    expect(files.get(`${body.name}.Shape.brp`)).toContain(
+      'Locations 1\n1\n' +
+        '0.000000000000000 -1.000000000000000 0.000000000000000 100.000000000000000 \n' +
+        '1.000000000000000 0.000000000000000 0.000000000000000 50.000000000000000 \n' +
+        '0.000000000000000 0.000000000000000 1.000000000000000 10.000000000000000 \n',
+    );
+    // The feature's shape is local, and the Body's is that shape plus the location.
+    const padBrep = files.get(`${pad}.Shape.brp`)!;
+    expect(padBrep).toContain(
+      'Locations 1\n1\n1.000000000000000 0.000000000000000 0.000000000000000 0.000000000000000 \n',
+    );
+    const afterLocations = (s: string) => s.slice(s.indexOf('Curve2ds'));
+    expect(afterLocations(files.get(`${body.name}.Shape.brp`)!)).toBe(afterLocations(padBrep));
+  });
+
+  it('rejects a non-unit rotation', () => {
+    expect(() =>
+      new FreeCADDocument().addBody({
+        placement: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 1, w: 1 } },
+      }),
+    ).toThrow(/unit quaternion/);
   });
 });

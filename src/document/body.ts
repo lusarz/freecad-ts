@@ -1,4 +1,5 @@
 import { buildCutPrismBrep, type CutPrism, type PrismCut } from '../brep/cut-prism.js';
+import { placeBrepRoot } from '../brep/format.js';
 import { buildWiresBrep } from '../brep/wire.js';
 import { IDENTITY_PLACEMENT, transformPoint, type Placement } from '../math/placement.js';
 import { simplePolygonProblem } from '../math/polygon.js';
@@ -293,7 +294,22 @@ export class Body implements ObjectBuilder {
     readonly name: string,
     private readonly originNames: OriginNames,
     private readonly label: string,
+    /** Where the whole Body sits in the document. Everything inside it — origin, datum planes,
+     * sketches, features and their shapes — stays in body-local coordinates; only the Body's own
+     * `Placement` and its `Shape`'s root location carry this (as in a real FreeCAD 1.1.4 file). */
+    readonly placement: Placement = IDENTITY_PLACEMENT,
   ) {
+    const q = placement.rotation;
+    const norm = Math.hypot(q.x, q.y, q.z, q.w);
+    if (Math.abs(norm - 1) > 1e-9) {
+      throw new RangeError(
+        `Body placement rotation must be a unit quaternion (|q| = ${norm}); build it with ` +
+          'rotationFromAxisAngle()',
+      );
+    }
+    for (const v of [placement.position.x, placement.position.y, placement.position.z]) {
+      if (!Number.isFinite(v)) throw new RangeError('Body placement position must be finite');
+    }
     context.registerObject(this);
   }
 
@@ -469,7 +485,7 @@ export class Body implements ObjectBuilder {
       { name: 'Group', value: { kind: 'App::PropertyLinkList', value: this.groupMembers } },
       { name: 'Tip', value: { kind: 'App::PropertyLink', value: this.tipName ?? '' } },
       { name: 'BaseFeature', value: { kind: 'App::PropertyLink', value: '' } },
-      { name: 'Placement', value: { kind: 'App::PropertyPlacement', value: IDENTITY_PLACEMENT } },
+      { name: 'Placement', value: { kind: 'App::PropertyPlacement', value: this.placement } },
       { name: 'Visibility', value: { kind: 'App::PropertyBool', value: true } },
     ];
     if (this.tipShapeBrep !== undefined) {
@@ -485,7 +501,7 @@ export class Body implements ObjectBuilder {
       properties,
       shapeFiles:
         this.tipShapeBrep !== undefined
-          ? [{ filename: shapeFilename, content: this.tipShapeBrep }]
+          ? [{ filename: shapeFilename, content: placeBrepRoot(this.tipShapeBrep, this.placement) }]
           : [],
     };
   }

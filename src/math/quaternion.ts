@@ -17,6 +17,23 @@ export interface Quaternion {
 
 export const IDENTITY_QUATERNION: Quaternion = { x: 0, y: 0, z: 0, w: 1 };
 
+/**
+ * The rotation by `degrees` about `axis` (any non-zero length; right-hand rule), as a unit
+ * quaternion — what FreeCAD's `Rotation(axis, angle)` takes, angle in degrees.
+ */
+export function rotationFromAxisAngle(
+  axis: { readonly x: number; readonly y: number; readonly z: number },
+  degrees: number,
+): Quaternion {
+  const len = Math.hypot(axis.x, axis.y, axis.z);
+  if (!(len > 0) || !Number.isFinite(degrees)) {
+    throw new RangeError('A rotation needs a non-zero axis and a finite angle');
+  }
+  const half = (degrees * Math.PI) / 360;
+  const s = Math.sin(half) / len;
+  return { x: axis.x * s, y: axis.y * s, z: axis.z * s, w: Math.cos(half) };
+}
+
 /** A row-major 3x3 rotation matrix, as three row tuples. */
 export type RotationMatrix3 = readonly [
   readonly [number, number, number],

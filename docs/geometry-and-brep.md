@@ -280,6 +280,26 @@ file in `tests/brep/topology.test.ts`.
   release even though FreeCAD had rebuilt nothing (its moved rectangle made the Pad `Invalid`).
   `tests/freecad-open.test.ts` now requires every object to be `Up-to-date` after the rebuild.
 
+## Body placement (2026-11-27)
+
+Checked by building a Body with `Placement` = (100, 50, 10), 90° about Z, in FreeCAD 1.1.4 and
+saving it:
+
+- Only the **Body's own `Placement` property** changes. Its `Origin`, axes, datum planes, sketches
+  and features keep their usual body-local placements (sketch and Pad at identity), and their
+  shapes (`Sketch.Shape.brp`, `Pad.Shape.brp`) stay in body-local coordinates.
+- **`Body.Shape.brp` is the Tip's shape with the body placement as the root's location**: its
+  `Locations` entry 1 is the placement matrix (`0 -1 0 100 / 1 0 0 50 / 0 0 1 10`) and the root is
+  referenced as `+1 1`. This library's solid writers already reference one identity entry from the
+  root only, so `placeBrepRoot` (`src/brep/format.ts`) swaps that entry for the body's matrix.
+
+So this is the `Part::Box` mechanism (one shared root `Location`) applied to the Body, while the
+features inside keep the Pad mechanism (geometry baked into body-local coordinates). API:
+`doc.addBody({ placement })`, with `rotationFromAxisAngle(axis, degrees)` to build the rotation.
+Checked in `tests/freecad-open.test.ts`: the body lands at FreeCAD's own bounding box for that
+placement, features stay local, and FreeCAD's rebuild gives the same volume and bounding box for
+a skewed placement too.
+
 ## Sketcher geometry and constraints — real format, grounded by example
 
 `Sketcher::SketchObject`'s `Geometry` (`Part::PropertyGeometryList`) and `Constraints`

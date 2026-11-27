@@ -11,7 +11,8 @@ sketch-then-pad workflow — `addBody()` → `body.newSketch(planeName)` → `sk
 → `body.pad(sketch, { length })` → `body.pocket(sketch2, { length } | { throughAll })` —
 sketch loops are straight-edged polygons or full circles (`addCircle`; no arcs), several per sketch,
 with an optional `offset`; one Pad per Body
-followed by any number of Pockets along its axis (`src/brep/cut-prism.ts` has the rules). All
+followed by any number of Pockets along its axis, which may nest (`src/brep/cut-prism.ts` has the
+rules). All
 of it is tested, including geometry verified against real FreeCAD output where a real file exists
 to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and numerically where it
 doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,

@@ -176,6 +176,49 @@ describe.each([
       cuts: [{ loop: box(-1, -1, 2, 2), from: 4, to: 6 }],
       volume: 16 * PI * 5 - 4 * 2,
     },
+    // Nested cuts (heights: bottom 1, top 6).
+    {
+      name: 'nested: a round seat 2 deep with an axle hole through its floor',
+      cuts: [
+        { loop: circle(15, 5, 3), from: 4, to: 6 },
+        { loop: circle(15, 5, 1), from: -Infinity, to: 6 },
+      ],
+      volume: 1000 - 9 * PI * 2 - PI * 3,
+    },
+    {
+      name: 'nested: the same, axle hole added first',
+      cuts: [
+        { loop: circle(15, 5, 1), from: -Infinity, to: 6 },
+        { loop: circle(15, 5, 3), from: 4, to: 6 },
+      ],
+      volume: 1000 - 9 * PI * 2 - PI * 3,
+    },
+    {
+      name: 'nested: a counterbore (square 2 deep, round 4 deep inside it)',
+      cuts: [
+        { loop: box(2, 2, 6, 6), from: 4, to: 6 },
+        { loop: circle(5, 5, 1), from: 2, to: 6 },
+      ],
+      volume: 1000 - 36 * 2 - PI * 2,
+    },
+    {
+      name: 'nested: a seat from the top over a recess from the bottom (a membrane between)',
+      cuts: [
+        { loop: box(2, 2, 6, 6), from: 3, to: 6 },
+        { loop: circle(5, 5, 1), from: -Infinity, to: 2 },
+      ],
+      volume: 1000 - 36 * 3 - PI * 1,
+    },
+    {
+      name: 'nested: three cuts in one seat floor, one of them nested again',
+      cuts: [
+        { loop: box(2, 1, 10, 8), from: 4, to: 6 },
+        { loop: circle(5, 5, 1.5), from: -Infinity, to: 6 },
+        { loop: box(8, 3, 3, 4), from: 2, to: 6 },
+        { loop: circle(9.5, 5, 1), from: -Infinity, to: Infinity },
+      ],
+      volume: 1000 - 80 * 2 - 2.25 * PI * 3 - 12 * 2 - PI * 1,
+    },
   ])('$name: valid topology and the expected volume', ({ cuts, volume, ...rest }) => {
     const prism: CutPrism = { ...base, ...('outer' in rest ? { outer: rest.outer } : {}), cuts };
     const brep = buildCutPrismBrep(prism);
@@ -219,7 +262,7 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
   });
 
   it('overlapping or touching cuts', () => {
-    for (const other of [box(4, 4, 4, 4), box(6, 2, 4, 4), circle(7, 4, 1), circle(4, 4, 1)]) {
+    for (const other of [box(4, 4, 4, 4), box(6, 2, 4, 4), circle(7, 4, 1), circle(5, 4, 1)]) {
       expect(() =>
         buildCutPrismBrep({
           ...base,
@@ -230,5 +273,34 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
         }),
       ).toThrow(/overlap or touch/);
     }
+  });
+
+  it.each([
+    {
+      name: 'a nested cut leaving a void under the seat floor',
+      inner: { loop: circle(4, 4, 1), from: 1, to: 2 },
+      error: /enclosed void/,
+    },
+    {
+      name: 'a nested cut that removes nothing (stays inside the seat)',
+      inner: { loop: circle(4, 4, 1), from: 3.5, to: 5 },
+      error: /misses the solid there/,
+    },
+  ])('$name', ({ inner, error }) => {
+    expect(() =>
+      buildCutPrismBrep({ ...base, cuts: [{ loop: holeA, from: 3, to: 5 }, inner] }),
+    ).toThrow(error);
+  });
+
+  it('a cut inside a through hole (nothing left to cut)', () => {
+    expect(() =>
+      buildCutPrismBrep({
+        ...base,
+        cuts: [
+          { loop: holeA, from: -Infinity, to: Infinity },
+          { loop: circle(4, 4, 1), from: 2, to: 5 },
+        ],
+      }),
+    ).toThrow(/already cut through/);
   });
 });

@@ -38,9 +38,12 @@ important finding" first if you haven't.
   cylinders, line/circle/seam edges), grounded in a FreeCAD 1.1.4 file
   (`docs/samples/Circles.FCStd`) and checked against FreeCAD's own rebuild — see
   `geometry-and-brep.md`, "Circles".
+- **Done (2026-11-27)**: **nested cuts** — a cut strictly inside another (bearing seat with an
+  axle hole through its floor, counterbore, seat over a bottom recess), in any pocket order.
+  `cut-prism.ts` works on a loop containment tree; see `geometry-and-brep.md`, "Nested cuts".
 - **Not done**: any other object type (`Part::Cylinder`, general booleans, arcs in a sketch
   (slots, rounded corners), a second Pad on one Body, pockets on another plane or
-  overlapping/touching cuts), no
+  partly overlapping/touching cuts), no
   `GuiDocument.xml`, no dependency graph
   (`Dependencies="0"` always, relying on callers adding objects in a valid order — Body/Sketch/Pad
   maintain this themselves by construction).
@@ -129,7 +132,7 @@ box-template approach would work — see `geometry-and-brep.md`'s primitive-surf
 needs its own real-sample-file grounding the way `box-template.ts` did, not a from-the-spec
 derivation), arcs in a sketch (full circles are done — `solid.ts` — but an arc inside a loop
 needs partial cylinder faces and arc/line intersection checks), and general feature chains (a second Pad,
-cuts across the pad's axis or overlapping each other — these need an actual boolean). Pockets
+cuts across the pad's axis or partly overlapping each other — these need an actual boolean). Pockets
 along the pad's axis are done without one (`cut-prism.ts`).
 
 **Phase 2 — OCCT-WASM geometry kernel.** Swap/extend the geometry layer to delegate to

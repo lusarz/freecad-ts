@@ -179,10 +179,27 @@ minus the pocket's prism), and FreeCAD won't compute it on open, so it has to be
 general that's a boolean; this library instead builds the result directly for a narrow family:
 **a right prism with straight cuts along its own axis** (`CutPrism` in `src/brep/cut-prism.ts`).
 Rules, all checked (anything else throws): every pocket sketch is on the pad's standard plane (any
-offset); every cut loop lies strictly inside the pad outline and shares no point with any other
-cut; every cut, clipped to the pad's height range, reaches the top or bottom face (a hole or a
-recess — an enclosed void would need a second shell). A pad sketch's inner loops are through-cuts
-in the same model, which is what FreeCAD does with nested wires.
+offset); every cut loop lies strictly inside the pad outline, and any two cut loops are either
+strictly nested or share no point (no touching, no partial overlap); inside each region of the
+loop tree, one layer of material must remain or none (a cut leaving material above *and* below it
+would be an enclosed void, needing a second shell), and every cut must remove something. A pad
+sketch's inner loops are through-cuts in the same model, which is what FreeCAD does with nested
+wires.
+
+**Nested cuts (added after the first Pocket release)** — a bearing seat with an axle hole through
+its floor, a counterbore, a seat over a recess from below. `cut-prism.ts` builds a containment
+tree (each cut's parent = smallest loop strictly around it) and gives each region (a loop minus
+the loops directly inside it) one material interval: its parent's minus the cut's height range.
+That's independent of the order the pockets were added in. Faces follow from the intervals:
+- a **wall band** at each cut loop wherever the parent region has material and the cut's region
+  doesn't (up to two bands, e.g. a membrane left between a seat and a recess below it);
+- a **cap** at each end of each region's material, where neighbouring regions ending at the same
+  height share one face: a counterbore's outer region and the body share the bottom face, and a
+  seat's floor is one face with the axle hole's rim as its hole.
+Each rim (loop at a height) belongs to exactly one band and one cap, used once each way.
+Checked: `tests/brep/cut-prism.test.ts` (topology + independent volume, all three planes) and
+`tests/freecad-open.test.ts` (seat + axle in both orders, counterbore, membrane; stored and
+rebuilt volumes equal; by hand, face counts too).
 
 Facts checked in real FreeCAD 1.1.4 (a Pad + two-loop Pocket built in `freecadcmd` and saved):
 

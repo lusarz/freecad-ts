@@ -40,6 +40,14 @@ const holes = body.newSketch('XY_Plane', { offset: 10 });
 holes.addCircle({ x: 3, y: 3 }, 1.6).addCircle({ x: 37, y: 3 }, 1.6);
 body.pocket(holes, { throughAll: true });
 
+// Nested cuts: a bearing seat with an axle hole through its floor.
+const seat = body.newSketch('XY_Plane', { offset: 10 });
+seat.addCircle({ x: 20, y: 10 }, 5);
+body.pocket(seat, { length: 4 });
+const axle = body.newSketch('XY_Plane', { offset: 10 });
+axle.addCircle({ x: 20, y: 10 }, 1.5);
+body.pocket(axle, { throughAll: true });
+
 await saveFCStd(doc, 'my-part.FCStd');
 ```
 

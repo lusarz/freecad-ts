@@ -14,11 +14,27 @@ export interface SketchCircle {
   readonly radius: number;
 }
 
+/** A circular arc sketch element (`Part::GeomArcOfCircle`, normal +Z in the sketch frame), drawn
+ * from angle `from` to angle `to` (radians from +X): counter-clockwise when `to > from`, clockwise
+ * when `to < from`, less than a full turn. FreeCAD stores every arc counter-clockwise, so a
+ * clockwise one is written with its ends swapped; the drawing direction matters only for chaining
+ * it into a loop. */
+export interface SketchArc {
+  readonly center: Vector2;
+  readonly radius: number;
+  readonly from: number;
+  readonly to: number;
+}
+
 /** One piece of sketch geometry, in the order it was added. */
-export type SketchGeometry = SketchLineSegment | SketchCircle;
+export type SketchGeometry = SketchLineSegment | SketchCircle | SketchArc;
 
 export function isSketchCircle(geometry: SketchGeometry): geometry is SketchCircle {
-  return 'radius' in geometry;
+  return 'radius' in geometry && !('from' in geometry);
+}
+
+export function isSketchArc(geometry: SketchGeometry): geometry is SketchArc {
+  return 'from' in geometry;
 }
 
 /** A reference to a point (or, with `pos: 0`, a whole edge) on a piece of sketch geometry, for

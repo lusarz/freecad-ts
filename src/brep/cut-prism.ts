@@ -1,6 +1,8 @@
 import { transformDirection, transformPoint, type Placement } from '../math/placement.js';
+import { segmentStart } from '../math/path.js';
 import {
   loopArea,
+  loopSegments,
   loopsDisjoint,
   loopStrictlyInside,
   normalizeLoop,
@@ -311,44 +313,95 @@ export function buildCutPrismBrep(prism: CutPrism): string {
       return;
     }
 
-    const points = loop.points;
-    const n = points.length;
-    const lowRing = points.map((p) => addVertex(toGlobal(p.x, p.y, lo)));
-    const highRing = points.map((p) => addVertex(toGlobal(p.x, p.y, hi)));
-    const lowEdges = points.map((_, k) =>
-      addEdge({ kind: 'line', start: lowRing[k]!, end: lowRing[(k + 1) % n]! }),
-    );
-    const highEdges = points.map((_, k) =>
-      addEdge({ kind: 'line', start: highRing[k]!, end: highRing[(k + 1) % n]! }),
-    );
-    const verticals = points.map((_, k) =>
+    // Polygon or line/arc path: one wall face per segment, sharing the vertical edges at the
+    // segment starts. A polygon is a path of lines.
+    const segments = loopSegments(loop);
+    const n = segments.length;
+    const starts = segments.map(segmentStart);
+    const lowRing = starts.map((p) => addVertex(toGlobal(p.x, p.y, lo)));
+    const highRing = starts.map((p) => addVertex(toGlobal(p.x, p.y, hi)));
+    const verticals = starts.map((_, k) =>
       addEdge({ kind: 'line', start: lowRing[k]!, end: highRing[k]! }),
     );
-    points.forEach((a, k) => {
+    const lowRim: SolidEdgeUse[] = [];
+    const highRim: SolidEdgeUse[] = [];
+    segments.forEach((seg, k) => {
       const j = (k + 1) % n;
-      const b = points[j]!;
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      const sign = outward ? 1 : -1;
-      const normal = direction((sign * (b.y - a.y)) / len, (sign * (a.x - b.x)) / len, 0);
-      const outwardWire: SolidEdgeUse[] = [
-        { edge: lowEdges[k]!, forward: true },
-        { edge: verticals[j]!, forward: true },
-        { edge: highEdges[k]!, forward: false },
-        { edge: verticals[k]!, forward: false },
-      ];
-      faces.push({
-        surface: { kind: 'plane', origin: toGlobal(a.x, a.y, lo), normal, xDir: up },
-        wires: [outward ? outwardWire : reverse(outwardWire)],
+      if (seg.kind === 'line') {
+        const a = seg.start;
+        const b = seg.end;
+        const low = addEdge({ kind: 'line', start: lowRing[k]!, end: lowRing[j]! });
+        const high = addEdge({ kind: 'line', start: highRing[k]!, end: highRing[j]! });
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const sign = outward ? 1 : -1;
+        const normal = direction((sign * (b.y - a.y)) / len, (sign * (a.x - b.x)) / len, 0);
+        const outwardWire: SolidEdgeUse[] = [
+          { edge: low, forward: true },
+          { edge: verticals[j]!, forward: true },
+          { edge: high, forward: false },
+          { edge: verticals[k]!, forward: false },
+        ];
+        faces.push({
+          surface: { kind: 'plane', origin: toGlobal(a.x, a.y, lo), normal, xDir: up },
+          wires: [outward ? outwardWire : reverse(outwardWire)],
+        });
+        lowRim.push({ edge: low, forward: true });
+        highRim.push({ edge: high, forward: true });
+        return;
+      }
+      // An arc's wall is part of a cylinder. The material side decides its normal: away from the
+      // axis for a convex arc on an outward wall or a concave one on an inward wall, else toward
+      // it. The circle edges then use the cylinder's parameterization (axis n, t = angle, when the
+      // normal points away; axis -n, t = -angle, when it points at the axis).
+      const { center, radius, from, to } = seg;
+      const sweep = to - from;
+      const direct = sweep > 0 === outward;
+      const [tFrom, tTo] = direct
+        ? [Math.min(from, to), Math.max(from, to)]
+        : [-Math.max(from, to), -Math.min(from, to)];
+      // The ring vertex at parameter tTo: segment k's end (k + 1) on outward walls, its start (k)
+      // on inward ones (worked out per case in docs/geometry-and-brep.md, "Arcs").
+      const [toV, fromV] = outward ? [j, k] : [k, j];
+      const xDir = direction(1, 0, 0);
+      const axis = direct ? up : down;
+      const arc = (ring: number[], z: number): SolidEdge => ({
+        kind: 'arc',
+        start: ring[fromV]!,
+        end: ring[toV]!,
+        from: tFrom,
+        to: tTo,
+        center: toGlobal(center.x, center.y, z),
+        axis,
+        xDir,
+        radius,
       });
+      const low = addEdge(arc(lowRing, lo));
+      const high = addEdge(arc(highRing, hi));
+      faces.push({
+        surface: {
+          kind: 'cylinder',
+          origin: toGlobal(center.x, center.y, 0),
+          axis: up,
+          xDir,
+          radius,
+          normalTowardAxis: !direct,
+        },
+        // Counter-clockwise around the (u, v) rectangle.
+        wires: [
+          [
+            { edge: low, forward: true },
+            { edge: verticals[toV]!, forward: true },
+            { edge: high, forward: false },
+            { edge: verticals[fromV]!, forward: false },
+          ],
+        ],
+      });
+      // Counter-clockwise about n is the edge's own direction on an outward wall.
+      lowRim.push({ edge: low, forward: outward });
+      highRim.push({ edge: high, forward: outward });
     });
-    rims.set(
-      `${i}@${lo}`,
-      lowEdges.map((edge) => ({ edge, forward: true })),
-    );
-    rims.set(
-      `${i}@${hi}`,
-      highEdges.map((edge) => ({ edge, forward: true })),
-    );
+    rims.set(`${i}@${lo}`, lowRim);
+    rims.set(`${i}@${hi}`, highRim);
   };
 
   // --- Walls: where exactly one side of a loop has material ---

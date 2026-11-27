@@ -41,13 +41,27 @@ export type SolidSurface =
 /**
  * An edge. A `line` runs from vertex `start` to vertex `end`. A `circle` is closed, starting and
  * ending at `vertex` (which must be `center + radius * xDir`), parameterized like OCCT's `gp_Ax2`
- * circle: `center + radius * (cos t * xDir + sin t * (axis x xDir))`, t in [0, 2pi].
+ * circle: `center + radius * (cos t * xDir + sin t * (axis x xDir))`, t in [0, 2pi]. An `arc` is
+ * part of such a circle, t in [`from`, `to`] (`from < to`), from vertex `start` (at `from`) to
+ * vertex `end` (at `to`) — written like a real FreeCAD 1.1.4 rounded corner: the full circle curve
+ * with a parameter range.
  */
 export type SolidEdge =
   | { readonly kind: 'line'; readonly start: number; readonly end: number }
   | {
       readonly kind: 'circle';
       readonly vertex: number;
+      readonly center: Vector3;
+      readonly axis: Vector3;
+      readonly xDir: Vector3;
+      readonly radius: number;
+    }
+  | {
+      readonly kind: 'arc';
+      readonly start: number;
+      readonly end: number;
+      readonly from: number;
+      readonly to: number;
       readonly center: Vector3;
       readonly axis: Vector3;
       readonly xDir: Vector3;
@@ -133,6 +147,20 @@ export function buildSolidBrep(
     return id;
   };
 
+  // Each cylinder face's u-range, from its circle/arc edges (whose parameter is u there).
+  const uRange = faces.map((face) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const wire of face.wires) {
+      for (const use of wire) {
+        const edge = edges[use.edge]!;
+        if (edge.kind === 'circle') [lo, hi] = [Math.min(lo, 0), Math.max(hi, TWO_PI)];
+        if (edge.kind === 'arc') [lo, hi] = [Math.min(lo, edge.from), Math.max(hi, edge.to)];
+      }
+    }
+    return { lo, hi };
+  });
+
   // --- Edges with their pcurves ---
   const edgeIds = edges.map((edge, e) => {
     const faceList = [...new Set(uses[e]!.map((u) => u.face))];
@@ -149,10 +177,12 @@ export function buildSolidBrep(
           checkOnPlane(vertices[edge.end]!, surface, `Edge ${e}`);
           return [builder.planeLinePcurve(start, dir, len, surface)];
         }
-        if (faceList.length !== 1) {
-          throw new RangeError(`Edge ${e} lies on a cylinder but isn't a seam (used by one face)`);
-        }
-        return [builder.seamPcurves(start, dir, len, surface, `Edge ${e}`)];
+        const usesHere = uses[e]!.filter((u) => u.face === f).length;
+        return [
+          usesHere === 2
+            ? builder.seamPcurves(start, dir, len, surface, `Edge ${e}`)
+            : builder.rulingPcurve(start, dir, len, surface, uRange[f]!, `Edge ${e}`),
+        ];
       });
       return builder.addLineEdge(
         start,
@@ -166,9 +196,20 @@ export function buildSolidBrep(
     const axis = normalize(edge.axis);
     const xDir = normalize(edge.xDir);
     const yDir = cross(axis, xDir);
-    const atZero = add(edge.center, scale(xDir, edge.radius));
-    if (length(subtract(vertices[edge.vertex]!, atZero)) > TOLERANCE) {
-      throw new RangeError(`Edge ${e}: its vertex isn't the circle's point at t = 0`);
+    const at = (t: number): Vector3 =>
+      add(edge.center, scale(add(scale(xDir, Math.cos(t)), scale(yDir, Math.sin(t))), edge.radius));
+    const [first, last, startVertex, endVertex] =
+      edge.kind === 'arc'
+        ? [edge.from, edge.to, edge.start, edge.end]
+        : [0, TWO_PI, edge.vertex, edge.vertex];
+    if (edge.kind === 'arc' && !(edge.to - edge.from > 0 && edge.to - edge.from < TWO_PI)) {
+      throw new RangeError(`Edge ${e}: an arc needs 0 < to - from < 2pi`);
+    }
+    if (
+      length(subtract(vertices[startVertex]!, at(first))) > TOLERANCE ||
+      length(subtract(vertices[endVertex]!, at(last))) > TOLERANCE
+    ) {
+      throw new RangeError(`Edge ${e}: its vertices aren't the curve's points at its ends`);
     }
     const pcurves = faceList.flatMap((f) => {
       const surface = surfaces[f]!;
@@ -180,7 +221,15 @@ export function buildSolidBrep(
         return []; // OCCT computes pcurves on planes; real FreeCAD doesn't store these either
       }
       return [
-        builder.circleOnCylinderPcurve(edge.center, xDir, yDir, edge.radius, surface, `Edge ${e}`),
+        builder.circleOnCylinderPcurve(
+          edge.center,
+          xDir,
+          yDir,
+          edge.radius,
+          [first, last],
+          surface,
+          `Edge ${e}`,
+        ),
       ];
     });
     return builder.addCircleEdge(
@@ -189,7 +238,9 @@ export function buildSolidBrep(
       xDir,
       yDir,
       edge.radius,
-      vertexId(edge.vertex),
+      [first, last],
+      vertexId(startVertex),
+      vertexId(endVertex),
       pcurves,
     );
   });
@@ -329,6 +380,7 @@ class SolidBrepBuilder {
     xDir: Vector3,
     yDir: Vector3,
     radius: number,
+    range: readonly [number, number],
     cylinder: CylinderRef,
     what: string,
   ): string {
@@ -345,7 +397,38 @@ class SolidBrepBuilder {
       );
     }
     const c = this.curve2d(0, v, 1, 0);
-    return `2  ${c} ${cylinder.index} 0 ${real15(0)} ${real15(TWO_PI)}`;
+    return `2  ${c} ${cylinder.index} 0 ${real15(range[0])} ${real15(range[1])}`;
+  }
+
+  /** A line along a cylinder that bounds a partial cylinder face (not a seam): the pcurve
+   * u = its angle, brought into the face's u-range, v running along the axis. */
+  rulingPcurve(
+    point: Vector3,
+    dir: Vector3,
+    len: number,
+    cylinder: CylinderRef,
+    range: { lo: number; hi: number },
+    what: string,
+  ): string {
+    const along = dot(dir, cylinder.axis);
+    if (Math.abs(Math.abs(along) - 1) > TOLERANCE) {
+      throw new RangeError(`${what} lies on a cylinder but isn't parallel to its axis`);
+    }
+    const rel = subtract(point, cylinder.origin);
+    const v = dot(rel, cylinder.axis);
+    const radial = subtract(rel, scale(cylinder.axis, v));
+    if (Math.abs(length(radial) - cylinder.radius) > TOLERANCE) {
+      throw new RangeError(`${what} isn't on its cylinder`);
+    }
+    let u = Math.atan2(dot(radial, cylinder.yDir), dot(radial, cylinder.xDir));
+    const slack = TOLERANCE / cylinder.radius;
+    while (u < range.lo - slack) u += TWO_PI;
+    while (u > range.hi + slack) u -= TWO_PI;
+    if (u < range.lo - slack) {
+      throw new RangeError(`${what} lies outside its cylinder face's angular range`);
+    }
+    const c = this.curve2d(u, v, 0, along);
+    return `2  ${c} ${cylinder.index} 0 ${real15(0)} ${real15(len)}`;
   }
 
   addLineEdge(
@@ -372,16 +455,22 @@ class SolidBrepBuilder {
     xDir: Vector3,
     yDir: Vector3,
     radius: number,
-    vertex: number,
+    range: readonly [number, number],
+    startVertex: number,
+    endVertex: number,
     pcurves: readonly string[],
   ): number {
     this.curves.push(`2 ${p3(center)} ${p3(axis)} ${p3(xDir)} ${p3(yDir)} ${real15(radius)}`);
     const curve = this.curves.length;
+    // A full circle is closed (flags 0101100, one vertex both ways); an arc isn't (0101000).
+    const closed = startVertex === endVertex;
     return this.tshapes.add(
       (ref) =>
-        `Ed\n ${real15(TOLERANCE)} 1 1 0\n1  ${curve} 0 ${real15(0)} ${real15(TWO_PI)}\n` +
-        `${pcurves.map((p) => `${p}\n`).join('')}0\n\n0101100\n` +
-        `+${ref(vertex)} 0 -${ref(vertex)} 0 *`,
+        `Ed\n ${real15(TOLERANCE)} 1 1 0\n1  ${curve} 0 ${real15(range[0])} ${real15(range[1])}\n` +
+        `${pcurves.map((p) => `${p}\n`).join('')}0\n\n${closed ? '0101100' : '0101000'}\n` +
+        (closed
+          ? `+${ref(startVertex)} 0 -${ref(endVertex)} 0 *`
+          : `-${ref(endVertex)} 0 +${ref(startVertex)} 0 *`),
     );
   }
 

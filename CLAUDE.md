@@ -9,7 +9,8 @@ i.e. generating FreeCAD's own zip+XML project format directly, not exporting thr
 format like STEP. **Current scope**: `FreeCADDocument.addBox()` (`Part::Box`), and a FreeCAD-like
 sketch-then-pad workflow — `addBody({ placement? })` → `body.newSketch(planeName)` → `sketch.addRectangle(...)`
 → `body.pad(sketch, { length })` → `body.pocket(sketch2, { length } | { throughAll })` —
-sketch loops are straight-edged polygons or full circles (`addCircle`; no arcs), several per sketch,
+sketch loops are polygons, full circles (`addCircle`) or paths of lines and arcs (`addArc`,
+`addSlot`, `addRoundedRectangle`), several per sketch,
 with an optional `offset`; a first Pad per Body
 followed by any number of Pockets and further Pads (bosses) along its axis, in any order, which may
 nest (`src/brep/cut-prism.ts` has the rules). All
@@ -17,7 +18,7 @@ of it is tested, including geometry verified against real FreeCAD output where a
 to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and numerically where it
 doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,
 `wire.test.ts`, `cut-prism.test.ts`). **Still missing**: any other object type, `GuiDocument.xml`,
-arcs, features on another plane, or anything else a real boolean would be needed for. The FreeCAD open test forces a
+features on another plane, or anything else a real boolean would be needed for. The FreeCAD open test forces a
 full rebuild and requires every object `Up-to-date` afterwards — a failed rebuild keeps the old
 shape, which once hid a real bug. Generated files **do** open in a real FreeCAD 1.1.4 headless
 (`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI has been checked
@@ -73,23 +74,23 @@ them separate:
 2. **Geometry** (the `.brp` BRep file every shape-bearing object needs) — `src/brep/`: `box.ts`
    (a `Part::Box`'s BRep, filling in `box-template.ts`'s real-FreeCAD-file-derived template —
    read its doc comment and `docs/geometry-and-brep.md` before touching either), `solid.ts` (the
-   general writer: closed solids bounded by planes and cylinders, line/circle/seam edges, explicit
-   topology — circle/cylinder/seam grammar read off `docs/samples/Circles.FCStd`, see
-   `geometry-and-brep.md`'s "Circles"; checks the shell is closed, consistently oriented and that
+   general writer: closed solids bounded by planes and (partial) cylinders, line/circle/arc/seam
+   edges, explicit topology — grammar read off `docs/samples/Circles.FCStd` and `Arcs.FCStd`, see
+   `geometry-and-brep.md`'s "Circles" and "Arcs"; checks the shell is closed, consistently oriented and that
    edges lie on their faces), `polyhedron.ts` (planar faces given as vertex loops — orients them
    and derives edges, then calls `solid.ts`), `prism.ts` (N-sided right prism, a thin wrapper over
    `polyhedron.ts`), `cut-prism.ts` (what `Body.pad()`/`Body.pocket()` actually use: a prism minus
-   straight cuts along its own axis, polygon or circle loops,
+   straight cuts and bosses along its own axis, polygon, circle or line/arc loops,
    built directly since there's no boolean kernel — its doc comment lists the rules it enforces;
    see `geometry-and-brep.md`'s "Pad + Pocket without a boolean kernel"), `wire.ts` (a sketch's
-   loose-`Wire` shape (lines or one circle), or a `Compound` of wires for a multi-loop sketch — `Sketch.render()` uses
+   loose-`Wire` shape (lines, arcs or one circle), or a `Compound` of wires for a multi-loop sketch — `Sketch.render()` uses
    this), `format.ts` (the two numeric-precision
    formatters BRep text needs, the shared `Locations`-entry writer `box.ts`/`wire.ts` both
    use, and `TShapeTable`, which `solid.ts`/`wire.ts` use to write `TShapes` records and resolve
    sub-shape references as `N - position + 1` once the total `N` is known — never number them
    while records are still being added). `src/math/` has `Vector3`/`Vector2`/`Quaternion`/`Placement`
-   and `polygon.ts`/`profile.ts` (strict 2D simple/inside/disjoint checks for polygon and circle
-   sketch loops), including the
+   and `polygon.ts`/`path.ts`/`profile.ts` (strict 2D simple/inside/disjoint checks for polygon,
+   circle and line/arc sketch loops), including the
    quaternion→rotation-matrix conversion and the `transformPoint`/`transformDirection` helpers
    that bake a placement directly into geometry (what `Body.pad()` needs — see below).
    `docs/geometry-and-brep.md` establishes, by tracing FreeCAD's actual restore path in
@@ -104,9 +105,9 @@ them separate:
    approach (template a real FreeCAD-written file for that type) — do not hand-derive _that_
    topology from the format spec from scratch, the orientation-sign bookkeeping is where it goes
    wrong silently; `prism.ts` is the exception precisely because no real file could substitute for
-   deriving the general N-sided case directly. Full circles were added by hand the same way
-   (grounded in a real FreeCAD file first, then checked against FreeCAD's rebuild). Beyond that
-   (arcs, booleans, fillets, NURBS), the recommended approach (see
+   deriving the general N-sided case directly. Full circles and arcs were added by hand the same
+   way (grounded in a real FreeCAD file first, then checked against FreeCAD's rebuild). Beyond that
+   (general booleans, 3D fillets, NURBS), the recommended approach (see
    `docs/implementation-strategy.md`) is still to delegate to a WASM OpenCascade binding
    (`opencascade.js` / `occt-wasm` / `libcascade`) rather than extending the hand-rolled approach
    further.
@@ -116,7 +117,7 @@ what's actually done vs. planned — check it (and "Open risks" below it) before
 "should just work." Unit tests alone have proven insufficient: always also run
 `npx vitest run tests/freecad-open.test.ts` with FreeCAD installed (it is skipped otherwise).
 
-`docs/samples/` holds real `.FCStd` files (one third-party, two official FreeCAD examples, one written by FreeCAD 1.1.4 from `circles.py`) used as
+`docs/samples/` holds real `.FCStd` files (one third-party, two official FreeCAD examples, two written by FreeCAD 1.1.4 from `circles.py`/`arcs.py`) used as
 ground truth during research — and, now, as test fixtures (`tests/brep/box.test.ts` unzips
 `EngineBlock.FCStd` directly and compares against it) — plus one pre-extracted
 (`Test-extracted/`) for easy reading without unzipping.

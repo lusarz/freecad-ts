@@ -295,6 +295,46 @@ file in `tests/brep/topology.test.ts`.
   release even though FreeCAD had rebuilt nothing (its moved rectangle made the Pad `Invalid`).
   `tests/freecad-open.test.ts` now requires every object to be `Up-to-date` after the rebuild.
 
+## Arcs: arc edges and partial cylinders (2026-11-27)
+
+Arcs inside sketch loops (`Sketch.addArc`, `addSlot`, `addRoundedRectangle`) give slots, rounded
+outlines and pockets, concave fillets and D-shapes. Read off `docs/samples/Arcs.FCStd` (FreeCAD
+1.1.4, from `arcs.py`: a rounded-rectangle pad with a slot through it):
+
+- **Sketch geometry**: `Part::GeomArcOfCircle` with `<ArcOfCircle Center… Normal… AngleXU Radius
+  StartAngle EndAngle/>`, radians, always counter-clockwise from StartAngle to EndAngle (EndAngle
+  may exceed 2π: 4.712 → 7.854). `addArc` takes a drawing direction instead (end < start =
+  clockwise) so a loop can be drawn in order; a clockwise arc is written with its ends swapped.
+- **Arc edge**: the full circle curve (type 2) with a parameter range, two distinct vertices
+  (`-end 0 +start 0`), flags `0101000` (not closed). Its pcurve on a cylinder is the same line
+  v = height as a full circle's, over the range.
+- **Partial cylinder face**: bounded by the two arcs and two straight edges along the axis — no
+  seam. Those straight edges are shared with the neighbouring walls; on the cylinder their pcurve
+  is u = their angle (brought into the face's u-range), v along the axis (`rulingPcurve` in
+  `solid.ts`).
+
+Orientation (`cut-prism.ts`): an arc wall's normal points away from its axis when the arc is
+convex on an outward-facing wall or concave on an inward-facing one, else toward it. The circle
+curve then takes the cylinder's parameterization (axis n and t = angle, or axis −n and t = −angle),
+which works out so that on an outward wall the arc edge's own direction is always
+counter-clockwise about n and on an inward wall always clockwise — the same as a line's — so the
+cap rules didn't change. Which ring vertex sits at the arc's parameter end follows the same way:
+segment k's end on an outward wall, its start on an inward one.
+
+2D (`src/math/path.ts`): line–arc and arc–arc contact tests (circle–line and circle–circle
+intersections filtered by angular range, with a tolerance; collinear lines and arcs on one circle
+are checked for overlap), area by Green's theorem (an arc from a to b around c adds
+½[c.x(y_b − y_a) − c.y(x_b − x_a) + r²(b − a)]), point-inside by a ray in a fixed irrational
+direction. `profile.ts` runs every loop relation on segments (a full circle as two half-turn arcs).
+
+Checked: unit tests on all three planes (rounded outline, slot hole and blind slot, L outline with
+a concave fillet, the same L as a pocket — a concave arc on an inward wall —, slot boss, slot
+through a rounded seat) with topology and the independent volume (`solidVolume` now integrates
+arcs and partial cylinders); the topology reader against the real file; and FreeCAD: angled
+slots, a rounded seat with a slot through its floor, a D-shaped boss drawn clockwise, an L bracket
+with a concave fillet on XZ — stored and rebuilt volumes and bounding boxes equal, face counts
+equal by hand.
+
 ## Body placement (2026-11-27)
 
 Checked by building a Body with `Placement` = (100, 50, 10), 90° about Z, in FreeCAD 1.1.4 and

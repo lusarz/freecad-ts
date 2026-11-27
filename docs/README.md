@@ -13,6 +13,8 @@ are grounded in three complementary sources, cross-checked against each other:
    - `Circles.FCStd` — written by FreeCAD 1.1.4 itself from `circles.py` (2026-11-27): a plate padded
      from a sketch with a round hole, a round blind pocket, and a padded circle (cylinder). Ground
      truth for circle/cylinder/seam BRep records
+   - `Arcs.FCStd` — written by FreeCAD 1.1.4 from `arcs.py`: a rounded-rectangle pad with a slot
+     through it. Ground truth for arc edges and partial cylinder faces
 2. **FreeCAD C++ source** (`src/App/*.cpp`, `src/Mod/Part/App/PropertyTopoShape.cpp`), fetched from
    the `FreeCAD/FreeCAD` GitHub `main` branch and read directly — this is the actual read/write code,
    not a description of it.

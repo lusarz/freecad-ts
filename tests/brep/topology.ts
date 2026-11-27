@@ -225,11 +225,14 @@ export function rootType(topology: Topology): string | undefined {
  * written, each face oriented by shell -> face orientation:
  * - a plane face contributes (point on plane . area vector) / 3, where the area vector is the
  *   Newell sum over its wires' edges, each traversed as its orientations say (face -> wire ->
- *   edge). A line edge from s to e adds (s x e) / 2; a full circle adds pi r^2 (x x y), negated
+ *   edge). A line edge from s to e adds (s x e) / 2; a circle or arc over [t0, t1] adds
+ *   (1/2)[c x (P(t1) - P(t0)) + r^2 (t1 - t0)(x x y)] (pi r^2 (x x y) for a full circle), negated
  *   when reversed. The area vector must also point along the surface's own normal (times the
  *   face orientation) — a boundary that disagrees with its surface throws;
- * - a cylinder face contributes +-2 pi r^2 h / 3 (h = its seam's length): + when its natural
- *   normal points away from the axis (direct frame, y = axis x x), - when it points at it.
+ * - a cylinder face over u in [u0, u1], v in [v0, v1] (from its circle/arc edges) contributes
+ *   +-r (v1 - v0) [O . E + r (u1 - u0)] / 3, E = x (sin u1 - sin u0) - y (cos u1 - cos u0): + when
+ *   its natural normal points away from the axis (direct frame, y = axis x x), - when it points
+ *   at it (+-2 pi r^2 h / 3 for a full cylinder).
  * An outward-oriented solid comes out positive, an inside-out one negative, and a wrongly oriented
  * hole adds area instead of removing it, so this checks orientation as well as geometry. Only for
  * line/circle edges, plane/cylinder faces and unlocated vertices (what this library writes).
@@ -267,19 +270,25 @@ export function solidVolume(topology: Topology, brep: string): number {
           surface.slice(10, 13),
           surface[13]!,
         ];
+        const origin = surface.slice(1, 4);
         const direct = dot(cross(z, x), y) > 0;
-        let h = 0;
+        // The face's (u, v) extent, from its circle/arc edges (parameter = u, centre height = v).
+        let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
         for (const wireRef of face.children) {
           for (const edgeRef of at(wireRef.position).children) {
-            const edge = at(edgeRef.position);
-            if (curves[Number(edge.lines[2]!.trim().split(/\s+/)[1]) - 1]!.type === 1) {
-              const s = point(edge.children.find((c) => c.orientation === '+')!.position);
-              const e = point(edge.children.find((c) => c.orientation === '-')!.position);
-              h = Math.hypot(...sub(e, s));
-            }
+            const fields = at(edgeRef.position).lines[2]!.trim().split(/\s+/).map(Number);
+            const curve = curves[fields[1]! - 1]!;
+            if (curve.type !== 2) continue;
+            const v = dot(sub(curve.nums.slice(1, 4), origin), z);
+            [u0, u1] = [Math.min(u0, fields[3]!), Math.max(u1, fields[4]!)];
+            [v0, v1] = [Math.min(v0, v), Math.max(v1, v)];
           }
         }
-        volume += (faceSign * (direct ? 1 : -1) * 2 * Math.PI * r * r * h) / 3;
+        const e = [0, 1, 2].map(
+          (k) => x[k]! * (Math.sin(u1) - Math.sin(u0)) - y[k]! * (Math.cos(u1) - Math.cos(u0)),
+        );
+        volume +=
+          (faceSign * (direct ? 1 : -1) * r * (v1 - v0) * (dot(origin, e) + r * (u1 - u0))) / 3;
         continue;
       }
       const area: Vec = [0, 0, 0];
@@ -290,9 +299,15 @@ export function solidVolume(topology: Topology, brep: string): number {
           const curve = curves[Number(edge.lines[2]!.trim().split(/\s+/)[1]) - 1]!;
           let contribution: Vec;
           if (curve.type === 2) {
+            // (1/2) [c x (P(t1) - P(t0)) + r^2 (t1 - t0) (x cross y)] over the edge's range.
+            const [t0, t1] = edge.lines[2]!.trim().split(/\s+/).slice(3, 5).map(Number);
             const r = curve.nums[13]!;
-            contribution = cross(curve.nums.slice(7, 10), curve.nums.slice(10, 13)).map(
-              (v) => traversal * Math.PI * r * r * v,
+            const c = curve.nums.slice(1, 4);
+            const chord = sub(curve.at(t1!), curve.at(t0!));
+            const xy = cross(curve.nums.slice(7, 10), curve.nums.slice(10, 13));
+            const cc = cross(c, chord);
+            contribution = [0, 1, 2].map(
+              (k) => (traversal * (cc[k]! + r * r * (t1! - t0!) * xy[k]!)) / 2,
             ) as Vec;
           } else {
             let s = point(edge.children.find((c) => c.orientation === '+')!.position);

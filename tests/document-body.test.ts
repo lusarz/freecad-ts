@@ -2,6 +2,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { FreeCADDocument } from '../src/document/document.js';
 import { StandardPlane } from '../src/document/origin.js';
+import { loopArea } from '../src/math/profile.js';
 import { rotationFromAxisAngle } from '../src/math/quaternion.js';
 
 describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
@@ -423,5 +424,49 @@ describe('later pads (bosses)', () => {
     const floating = body.newSketch('XY_Plane', { offset: 10 });
     floating.addCircle({ x: 22, y: 10 }, 2);
     expect(() => body.pad(floating, { length: 2 })).toThrow(/float off the solid/);
+  });
+});
+
+describe('arcs in sketches', () => {
+  it('writes arcs as counter-clockwise Part::GeomArcOfCircle, clockwise ones with ends swapped', () => {
+    const doc = new FreeCADDocument();
+    const body = doc.addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addRoundedRectangle(0, 0, 30, 20, 3);
+    body.pad(sketch, { length: 5 });
+    const cut = body.newSketch('XY_Plane', { offset: 5 });
+    // A D-shape drawn clockwise: line down the flat side, then a clockwise arc back up.
+    cut.addLine({ x: 10, y: 14 }, { x: 10, y: 6 }).addArc({ x: 10, y: 10 }, 4, -90, -270);
+    body.pocket(cut, { length: 2 });
+
+    const xml = doc.toFiles().get('Document.xml')!;
+    const geometry = propertyXml(objectXml(xml, sketch.name), 'Geometry');
+    expect(geometry.match(/Part::GeomArcOfCircle/g)).toHaveLength(4);
+    expect(geometry).toContain(
+      'Radius="3.0000000000000000" StartAngle="-1.5707963267948966" EndAngle="0.0000000000000000"',
+    );
+    // Clockwise -90 -> -270 is stored counter-clockwise as -270 -> -90.
+    expect(propertyXml(objectXml(xml, cut.name), 'Geometry')).toContain(
+      'StartAngle="-4.7123889803846897" EndAngle="-1.5707963267948966"',
+    );
+  });
+
+  it('addSlot draws a closed stadium at any angle', () => {
+    const body = new FreeCADDocument().addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addSlot({ x: 0, y: 0 }, { x: 6, y: 8 }, 2);
+    const [loop] = sketch.getLoops();
+    expect(loop!.kind).toBe('path');
+    expect(loopArea(loop!)).toBeCloseTo(2 * 2 * 10 + Math.PI * 4, 9);
+  });
+
+  it('rejects arcs that do not chain, bad sweeps and bad rounded rectangles', () => {
+    const body = new FreeCADDocument().addBody();
+    const sketch = body.newSketch('XY_Plane');
+    sketch.addLine({ x: 0, y: 0 }, { x: 4, y: 0 }).addArc({ x: 0, y: 0 }, 4, 90, 180);
+    expect(() => sketch.getLoops()).toThrow(/not made of closed loops/);
+    expect(() => sketch.addArc({ x: 0, y: 0 }, 1, 0, 360)).toThrow(/less than 360/);
+    expect(() => sketch.addArc({ x: 0, y: 0 }, 1, 10, 10)).toThrow(/more than 0/);
+    expect(() => sketch.addRoundedRectangle(0, 0, 4, 10, 2)).toThrow(/under half/);
   });
 });

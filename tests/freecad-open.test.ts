@@ -514,4 +514,83 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       );
     }
   }, 180_000);
+
+  it('loads arcs (rounded outlines, slots, concave fillets) that FreeCAD rebuilds the same', async () => {
+    const doc = new FreeCADDocument({ label: 'Arc test' });
+    const PI = Math.PI;
+    const rounded = (w: number, h: number, r: number) => w * h - (4 - PI) * r * r;
+    const slot = (len: number, r: number) => 2 * r * len + PI * r * r;
+
+    // XY: rounded 40x30 plate, 4 thick...
+    const plate = doc.addBody();
+    const base = plate.newSketch('XY_Plane');
+    base.addRoundedRectangle(0, 0, 40, 30, 4);
+    plate.pad(base, { length: 4 });
+    // ...two angled adjustment slots through it...
+    const slots = plate.newSketch('XY_Plane', { offset: 4 });
+    slots
+      .addSlot({ x: 6, y: 6 }, { x: 14, y: 12 }, 1.6)
+      .addSlot({ x: 26, y: 6 }, { x: 34, y: 6 }, 1.6);
+    plate.pocket(slots, { throughAll: true });
+    // ...a rounded seat with a slot through its floor...
+    const seat = plate.newSketch('XY_Plane', { offset: 4 });
+    seat.addRoundedRectangle(14, 16, 16, 10, 3);
+    plate.pocket(seat, { length: 2 });
+    const inner = plate.newSketch('XY_Plane', { offset: 4 });
+    inner.addSlot({ x: 18, y: 21 }, { x: 26, y: 21 }, 1.5);
+    plate.pocket(inner, { throughAll: true });
+    // ...and a D-shaped boss drawn clockwise.
+    const d = plate.newSketch('XY_Plane', { offset: 4 });
+    d.addLine({ x: 7, y: 26 }, { x: 7, y: 18 }).addArc({ x: 7, y: 22 }, 4, -90, -270);
+    plate.pad(d, { length: 3 });
+
+    // XZ: an L bracket with a concave fillet in its inner corner, and a slot boss.
+    const bracket = doc.addBody();
+    const l = bracket.newSketch('XZ_Plane');
+    l.addLine({ x: 0, y: 0 }, { x: 20, y: 0 })
+      .addLine({ x: 20, y: 0 }, { x: 20, y: 4 })
+      .addLine({ x: 20, y: 4 }, { x: 6, y: 4 })
+      .addArc({ x: 6, y: 6 }, 2, -90, -180)
+      .addLine({ x: 4, y: 6 }, { x: 4, y: 10 })
+      .addLine({ x: 4, y: 10 }, { x: 0, y: 10 })
+      .addLine({ x: 0, y: 10 }, { x: 0, y: 0 });
+    bracket.pad(l, { length: 6 });
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    const v = [rounded(40, 30, 4) * 4];
+    v.push(v.at(-1)! - (slot(10, 1.6) + slot(8, 1.6)) * 4); // slots 10 (6-8-10 triangle) and 8 long
+    v.push(v.at(-1)! - rounded(16, 10, 3) * 2);
+    v.push(v.at(-1)! - slot(8, 1.5) * 2);
+    v.push(v.at(-1)! + ((PI * 16) / 2) * 3);
+    const expected = [
+      ['Pad', v[0]!],
+      ['Pocket', v[1]!],
+      ['Pocket001', v[2]!],
+      ['Pocket002', v[3]!],
+      ['Pad001', v[4]!],
+      ['Body', v[4]!],
+      ['Pad002', (104 + 4 - PI) * 6],
+    ] as const;
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+      shape.bbox!.forEach((b, k) =>
+        expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6),
+      );
+    }
+    for (const name of [
+      'Sketch',
+      'Sketch001',
+      'Sketch002',
+      'Sketch003',
+      'Sketch004',
+      'Sketch005',
+    ]) {
+      expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
+    }
+  }, 180_000);
 });

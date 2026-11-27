@@ -2,10 +2,12 @@ import { buildCutPrismBrep, type CutPrism, type PrismStep } from '../brep/cut-pr
 import { placeBrepRoot } from '../brep/format.js';
 import { buildWiresBrep } from '../brep/wire.js';
 import { IDENTITY_PLACEMENT, transformPoint, type Placement } from '../math/placement.js';
+import { segmentEnd, segmentStart, simplePathProblem, type PathSegment } from '../math/path.js';
 import { simplePolygonProblem } from '../math/polygon.js';
 import { loopArea, loopStrictlyInside, type ProfileLoop } from '../math/profile.js';
 import type { Vector2 } from '../math/vector2.js';
 import {
+  isSketchArc,
   isSketchCircle,
   SKETCH_ORIGIN_REF,
   type SketchConstraint,
@@ -48,9 +50,9 @@ export interface PocketOptions {
  * comment, src/sketch/types.ts, for how those were grounded in a real file rather than guessed).
  *
  * Current scope (docs/implementation-strategy.md): one or more closed loops, each either a full
- * circle (`addCircle`) or a simple polygon drawn as consecutive `addLine` calls (every line starts
- * where the previous one ended, and a loop ends when a line returns to the loop's first point).
- * Open sketches and arcs aren't supported. What the loops mean depends on the consumer: for
+ * circle (`addCircle`) or a simple loop drawn as consecutive `addLine`/`addArc` calls (each starts
+ * where the previous one ended, and a loop ends when it returns to the loop's first point —
+ * `addSlot`/`addRoundedRectangle` draw whole loops). Open sketches aren't supported. What the loops mean depends on the consumer: for
  * `Body.pad()` the largest is the outline and the others are holes; for `Body.pocket()` each is
  * a cut.
  */
@@ -92,6 +94,72 @@ export class Sketch implements ObjectBuilder {
       throw new RangeError(`Circle radius must be positive (got ${radius})`);
     }
     this.geometry.push({ center, radius });
+    return this;
+  }
+
+  /** Adds a circular arc from `startDegrees` to `endDegrees` (measured from +X), drawn
+   * counter-clockwise when the end angle is larger, clockwise when it's smaller (less than a full
+   * turn either way). Like a line, it joins a loop: it must start where the previous line or arc
+   * ended. Adds geometry only (no constraints). */
+  addArc(center: Vector2, radius: number, startDegrees: number, endDegrees: number): this {
+    if (!(radius > 0) || !Number.isFinite(radius)) {
+      throw new RangeError(`Arc radius must be positive (got ${radius})`);
+    }
+    const sweep = Math.abs(endDegrees - startDegrees);
+    if (!(sweep > 0 && sweep < 360) || !Number.isFinite(startDegrees)) {
+      throw new RangeError(
+        `An arc must turn by more than 0 and less than 360 degrees (got ${sweep})`,
+      );
+    }
+    const toRadians = (d: number): number => (d * Math.PI) / 180;
+    this.geometry.push({
+      center,
+      radius,
+      from: toRadians(startDegrees),
+      to: toRadians(endDegrees),
+    });
+    return this;
+  }
+
+  /** Adds a slot (a stadium: two half-circles joined by straight sides) around the segment from
+   * `from` to `to`, `radius` wide on each side — e.g. an adjustment slot for a screw. A closed
+   * loop of 2 lines and 2 arcs. */
+  addSlot(from: Vector2, to: Vector2, radius: number): this {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const len = Math.hypot(dx, dy);
+    if (!(len > 0) || !(radius > 0)) {
+      throw new RangeError('A slot needs two distinct centres and a positive radius');
+    }
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const nx = (-dy / len) * radius;
+    const ny = (dx / len) * radius;
+    // Counter-clockwise: right side forward, round the far end, left side back, round the near end.
+    this.addLine({ x: from.x - nx, y: from.y - ny }, { x: to.x - nx, y: to.y - ny });
+    this.addArc(to, radius, angle - 90, angle + 90);
+    this.addLine({ x: to.x + nx, y: to.y + ny }, { x: from.x + nx, y: from.y + ny });
+    this.addArc(from, radius, angle + 90, angle + 270);
+    return this;
+  }
+
+  /** Adds a rectangle with its corners rounded to `radius` (less than half of each side): 4
+   * lines and 4 quarter arcs. Adds geometry only (no constraints). */
+  addRoundedRectangle(x: number, y: number, width: number, height: number, radius: number): this {
+    if (!(width > 0) || !(height > 0) || !(radius > 0) || 2 * radius >= Math.min(width, height)) {
+      throw new RangeError(
+        `Rounded rectangle needs positive sizes and a radius under half the shorter side ` +
+          `(got ${width}x${height}, r ${radius})`,
+      );
+    }
+    const [r, x1, y1] = [radius, x + width, y + height];
+    this.addLine({ x: x + r, y }, { x: x1 - r, y });
+    this.addArc({ x: x1 - r, y: y + r }, r, -90, 0);
+    this.addLine({ x: x1, y: y + r }, { x: x1, y: y1 - r });
+    this.addArc({ x: x1 - r, y: y1 - r }, r, 0, 90);
+    this.addLine({ x: x1 - r, y: y1 }, { x: x + r, y: y1 });
+    this.addArc({ x: x + r, y: y1 - r }, r, 90, 180);
+    this.addLine({ x, y: y1 - r }, { x, y: y + r });
+    this.addArc({ x: x + r, y: y + r }, r, 180, 270);
     return this;
   }
 
@@ -184,29 +252,42 @@ export class Sketch implements ObjectBuilder {
     const notClosed = (i: number): Error =>
       new Error(
         `Sketch "${this.name}" is not made of closed loops: the loop before geometry ${i} ` +
-          "isn't closed, or a line doesn't start where the previous one ended.",
+          "isn't closed, or a line or arc doesn't start where the previous one ended.",
       );
 
     const loops: ProfileLoop[] = [];
-    let current: Vector2[] = [];
-    let previousEnd: Vector2 | undefined;
+    let current: PathSegment[] = [];
     this.geometry.forEach((element, i) => {
       if (isSketchCircle(element)) {
         if (current.length > 0) throw notClosed(i);
         loops.push({ kind: 'circle', center: element.center, radius: element.radius });
         return;
       }
-      if (current.length > 0 && !close(previousEnd!, element.start)) throw notClosed(i);
-      current.push(element.start);
-      previousEnd = element.end;
-      if (close(element.end, current[0]!)) {
-        loops.push({ kind: 'polygon', points: current });
+      const segment: PathSegment = isSketchArc(element)
+        ? { kind: 'arc', ...element }
+        : { kind: 'line', start: element.start, end: element.end };
+      if (current.length > 0 && !close(segmentEnd(current.at(-1)!), segmentStart(segment))) {
+        throw notClosed(i);
+      }
+      current.push(segment);
+      if (close(segmentEnd(segment), segmentStart(current[0]!))) {
+        // All lines: a polygon (the original, simpler representation); otherwise a path.
+        loops.push(
+          current.every((s) => s.kind === 'line')
+            ? { kind: 'polygon', points: current.map(segmentStart) }
+            : { kind: 'path', segments: current },
+        );
         current = [];
       }
     });
     if (current.length > 0) throw notClosed(this.geometry.length);
     loops.forEach((loop, i) => {
-      const problem = loop.kind === 'polygon' ? simplePolygonProblem(loop.points) : undefined;
+      const problem =
+        loop.kind === 'polygon'
+          ? simplePolygonProblem(loop.points)
+          : loop.kind === 'path'
+            ? simplePathProblem(loop.segments)
+            : undefined;
       if (problem) throw new Error(`Sketch "${this.name}" loop ${i} isn't simple: it ${problem}`);
     });
     return loops;
@@ -218,7 +299,9 @@ export class Sketch implements ObjectBuilder {
       this.getLoops().map((loop) =>
         loop.kind === 'circle'
           ? { center: { x: loop.center.x, y: loop.center.y, z: 0 }, radius: loop.radius }
-          : loop.points.map((p) => ({ x: p.x, y: p.y, z: 0 })),
+          : loop.kind === 'polygon'
+            ? loop.points.map((p) => ({ x: p.x, y: p.y, z: 0 }))
+            : { segments: loop.segments },
       ),
       this.placement,
     );

@@ -14,9 +14,7 @@ important finding" first if you haven't.
 - **Done**: a FreeCAD-like **sketch → pad** workflow — `FreeCADDocument.addBody()` (auto-creating
   its `App::Origin` + 6 standard datum objects, matching what FreeCAD itself does),
   `Body.newSketch(planeName)` returning a `Sketch` with `addLine`/`addRectangle`, and
-  `Body.pad(sketch, { length })` (`src/document/body.ts`). Straight-edge profiles only, one
-  sketch + one pad per Body (chaining a second feature isn't implemented — `pad()` throws if
-  called twice on the same Body). The general N-sided prism BRep writer (`src/brep/prism.ts`) and
+  `Body.pad(sketch, { length })` (`src/document/body.ts`). Straight-edge profiles only. The general N-sided prism BRep writer (`src/brep/prism.ts`) and
   the sketch-as-loose-wire BRep writer (`src/brep/wire.ts`) are new, not templated off a single
   real file the way `box.ts` is — they're verified numerically instead (outward normals, exact
   vertex placement, record-count identities) in `tests/brep/prism.test.ts`/`wire.test.ts`, plus an
@@ -27,8 +25,16 @@ important finding" first if you haven't.
   FreeCAD-recognized constraint records — see that doc's note on what "real constraints" means
   here (emitted together with already-consistent geometry, not solved from scratch; no 2D
   constraint solver exists in this library).
-- **Not done**: any other object type (`Part::Cylinder`, booleans, circles/arcs in a sketch,
-  chaining multiple pads onto one body), no `GuiDocument.xml`, no dependency graph
+- **Done (2026-11-27)**: **Pad → Pocket chains** on one Body — `Body.pocket(sketch, { length } |
+  { throughAll })`, sketches with several loops (a pad's inner loops become through-holes), and
+  sketch offsets (`newSketch(plane, { offset })`). The resulting solids are built directly, not by
+  a boolean, so only cuts along the pad's own axis are supported (same plane, loops strictly
+  inside the outline and apart from each other, reaching the top or bottom face) — see
+  `geometry-and-brep.md`, "Pad + Pocket without a boolean kernel". Verified in `freecadcmd`
+  against FreeCAD's own rebuild of each feature.
+- **Not done**: any other object type (`Part::Cylinder`, general booleans, circles/arcs in a
+  sketch, a second Pad on one Body, pockets on another plane or overlapping/touching cuts), no
+  `GuiDocument.xml`, no dependency graph
   (`Dependencies="0"` always, relying on callers adding objects in a valid order — Body/Sketch/Pad
   maintain this themselves by construction).
 - **Verified in a real FreeCAD (2026-11-27, FreeCAD 1.1.4, headless `freecadcmd`)**: a box, a
@@ -115,8 +121,9 @@ straight-edge sketch → single pad workflow** (general N-sided prism, not templ
 box-template approach would work — see `geometry-and-brep.md`'s primitive-surface list — but each
 needs its own real-sample-file grounding the way `box-template.ts` did, not a from-the-spec
 derivation), circles/arcs in a sketch (needs cylindrical BRep surfaces, not just planes — bigger
-jump than the straight-edge prism generalization was), and chaining multiple features onto one
-Body (needs an actual boolean fuse between the new and previous feature's solids).
+jump than the straight-edge prism generalization was), and general feature chains (a second Pad,
+cuts across the pad's axis or overlapping each other — these need an actual boolean). Pockets
+along the pad's axis are done without one (`cut-prism.ts`).
 
 **Phase 2 — OCCT-WASM geometry kernel.** Swap/extend the geometry layer to delegate to
 `opencascade.js`/`occt-wasm`, unlocking booleans, fillets/chamfers, extrusions, sketches, and
@@ -134,6 +141,10 @@ of the things Phase 0 has not yet confirmed — see above).
   `ElementMap` recompute prompt). The headless check found three bugs that every unit test missed, so
   run `tests/freecad-open.test.ts` (needs `freecadcmd` on PATH) after any change to the writers,
   and extend it whenever a new object type is added.
+- **The probe's recompute must be forced.** Since nothing loads `Touched` any more, a plain
+  `doc.recompute()` rebuilds nothing; `tests/freecad-open.test.ts` touches every object first. (It
+  silently compared stored shapes with themselves between the `ElementMap` fix and the Pocket
+  work.)
 - **`ELEMENT_MAP_VERSION` is tied to the FreeCAD version.** FreeCAD 1.1.4 accepts any value
   ending in `.5`; the 2022 sample has `.4`. A FreeCAD expecting another version shows the
   recompute prompt again (harmless: the recompute rebuilds identical geometry). Re-check it when

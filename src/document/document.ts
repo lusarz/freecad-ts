@@ -91,8 +91,8 @@ export class FreeCADDocument {
    * Adds a `PartDesign::Body` — and, mirroring what FreeCAD itself does when you create one, its
    * `App::Origin` and the 6 standard datum sub-objects (3 axes + 3 planes) a `Sketch` can attach
    * to. Returns a `Body` handle: call `.newSketch(planeName)` on it to start a sketch, then
-   * `.pad(sketch, { length })` to extrude it — see `Body`'s own doc comment for current scope
-   * (one sketch + one pad per body, straight-edge profiles only).
+   * `.pad(sketch, { length })` to extrude it, and `.pocket(...)` to cut into it — see `Body`'s own
+   * doc comment for current scope (one pad, then pockets along its axis; straight edges only).
    */
   addBody(options: AddBodyOptions = {}): Body {
     const name = this.allocateName(options.name, 'Body');

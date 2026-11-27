@@ -166,10 +166,56 @@ Two further findings came out of reading `Sketch.Shape.brp` and `Pad.Shape.brp` 
   always identity (confirmed in a real file) regardless of which plane its sketch is attached to
   — a `PartDesign` feature's geometry is expressed directly in body-space, with nowhere else for
   the sketch plane's rotation to go. So `Body.pad()` (`src/document/body.ts`) bakes the sketch
-  plane's placement directly into each vertex before calling `buildPrismBrep` (via
-  `transformPoint`/`transformDirection` in `src/math/placement.ts`), rather than deferring to a
+  plane's placement directly into each vertex (via `transformPoint`/`transformDirection` in
+  `src/math/placement.ts`) before writing the solid — originally with `buildPrismBrep`, now with
+  `cut-prism.ts` (see below) — rather than deferring to a
   `Locations` entry. Verified for a non-trivial case in `tests/document-body.test.ts`: a rectangle
   sketched on `XZ_Plane` (a 90° rotation) and padded lands at the correct rotated 3D coordinates.
+
+## Pad + Pocket without a boolean kernel: `polyhedron.ts` and `cut-prism.ts` (2026-11-27)
+
+A `PartDesign::Pocket`'s stored `Shape` is the Body's solid *after* the cut (its `BaseFeature`
+minus the pocket's prism), and FreeCAD won't compute it on open, so it has to be written. In
+general that's a boolean; this library instead builds the result directly for a narrow family:
+**a right prism with straight cuts along its own axis** (`CutPrism` in `src/brep/cut-prism.ts`).
+Rules, all checked (anything else throws): every pocket sketch is on the pad's standard plane (any
+offset); every cut loop lies strictly inside the pad outline and shares no point with any other
+cut; every cut, clipped to the pad's height range, reaches the top or bottom face (a hole or a
+recess — an enclosed void would need a second shell). A pad sketch's inner loops are through-cuts
+in the same model, which is what FreeCAD does with nested wires.
+
+Facts checked in real FreeCAD 1.1.4 (a Pad + two-loop Pocket built in `freecadcmd` and saved):
+
+- **A Pocket cuts against its sketch's normal**: a sketch on `XY_Plane` with
+  `AttachmentOffset` z=5 and `Length` 2 removes z ∈ [3, 5]. Pocket direction with `Reversed=false`
+  is the opposite of a Pad's.
+- **`Type` is `App::PropertyEnumeration`** written as `<Integer value="N"/>`; Pocket's list is
+  `Length, ThroughAll, UpToFirst, UpToFace, TwoLengths, UpToShape` (from
+  `getEnumerationsOfProperty`). The library used to write a Pad's `Type` (and a sketch's
+  `MapMode`) as `App::PropertyInteger`; FreeCAD converts that on load, but `Type` is now written
+  with the real type.
+- **`BaseFeature`** links the previous feature; the Body's `Tip` and `Shape` are the last
+  feature's; only the Tip is visible.
+- **An offset sketch** stores the offset in `AttachmentOffset` (`Pz="5..."`) and the resulting
+  global position in its own `Placement`.
+- **A sketch with several loops** stores its `Shape` as a `Compound` (`Co`, flags `1100000`) of
+  one wire per loop (`buildWiresBrep` in `wire.ts`).
+- The resulting solid's **top face has one wire per boundary** (outer + one per hole). OCCT tells
+  them apart by orientation only: outer counter-clockwise about the outward normal, holes
+  clockwise.
+
+`src/brep/polyhedron.ts` is the general writer under it: any closed solid with planar faces (holes
+allowed) and straight edges, given vertices + faces (outward normal + loops). It orients loops
+itself, shares edges by vertex pair and checks that every edge borders exactly two faces in
+opposite directions, so a bad face list throws instead of producing an inside-out or open shell.
+`prism.ts` is now a thin wrapper over it (same record counts as before; it also re-orients a
+clockwise base, which used to give inward side normals).
+
+Verification: `tests/brep/cut-prism.test.ts` checks topology (`tests/brep/topology.ts`) and volume
+through `solidVolume` (divergence theorem over the faces as written, so orientation errors show as
+wrong or negative volumes) on all three planes; `tests/freecad-open.test.ts` opens Pad → Pocket
+chains in FreeCAD, forces a full recompute and requires the stored and rebuilt volumes to match
+(stored and rebuilt face counts matched too when checked by hand).
 
 ## Sketcher geometry and constraints — real format, grounded by example
 

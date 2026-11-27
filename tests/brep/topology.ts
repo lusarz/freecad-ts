@@ -185,3 +185,44 @@ export function readTopology(brep: string): Topology {
 export function rootType(topology: Topology): string | undefined {
   return topology.shapes[topology.root - 1]?.type;
 }
+
+/**
+ * The enclosed volume of the root solid, by the divergence theorem over its faces as written:
+ * each face contributes (point on face . area vector) / 3, where the area vector is the Newell sum
+ * over its wires' edges, each traversed in the direction its orientations give (shell -> face ->
+ * wire -> edge). An outward-oriented solid comes out positive, an inside-out one negative, and a
+ * wrongly oriented hole adds area instead of removing it, so this checks orientation as well as
+ * geometry. Only for straight edges with unlocated vertices (what this library writes).
+ */
+export function solidVolume(topology: Topology): number {
+  const at = (position: number) => topology.shapes[position - 1]!;
+  const point = (position: number): Vec =>
+    at(position).lines[2]!.trim().split(/\s+/).map(Number) as Vec;
+  const sign = (orientation: string) => (orientation === '-' ? -1 : 1);
+  let volume = 0;
+  for (const shell of topology.shapes.filter((s) => s.type === 'Sh')) {
+    for (const faceRef of shell.children) {
+      const area: Vec = [0, 0, 0];
+      let onFace: Vec | undefined;
+      for (const wireRef of at(faceRef.position).children) {
+        for (const edgeRef of at(wireRef.position).children) {
+          const edge = at(edgeRef.position);
+          let s = point(edge.children.find((c) => c.orientation === '+')!.position);
+          let e = point(edge.children.find((c) => c.orientation === '-')!.position);
+          if (
+            sign(faceRef.orientation) * sign(wireRef.orientation) * sign(edgeRef.orientation) <
+            0
+          ) {
+            [s, e] = [e, s];
+          }
+          onFace ??= s;
+          area[0] += (s[1] * e[2] - s[2] * e[1]) / 2;
+          area[1] += (s[2] * e[0] - s[0] * e[2]) / 2;
+          area[2] += (s[0] * e[1] - s[1] * e[0]) / 2;
+        }
+      }
+      volume += (onFace![0] * area[0] + onFace![1] * area[1] + onFace![2] * area[2]) / 3;
+    }
+  }
+  return volume;
+}

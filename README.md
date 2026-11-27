@@ -5,14 +5,15 @@ natively — not just a neutral-format exporter (STEP/IGES), but a writer of Fre
 zip+XML project format.
 
 **Status**: early. `Part::Box` works end to end, and so does a FreeCAD-like sketch-then-pad
-workflow (straight-edge profiles, one sketch + one pad per body) — both have geometry verified
+workflow (straight-edge profiles; one pad per body, then pockets along its axis) — both have
+geometry verified
 against real FreeCAD output, byte-for-byte where a real file exists to check against
 (`Part::Box`) and numerically where it doesn't (the general prism/wire writers the sketch/pad
 workflow needs). Generated files open in a real FreeCAD 1.1.4 (headless `freecadcmd`): valid
 solids, expected volumes, and FreeCAD's recompute agrees with the stored geometry
 (`tests/freecad-open.test.ts`, which runs when `freecadcmd` is installed). No other object type
-exists yet, there's no `GuiDocument.xml`/view-state support, and opening in the FreeCAD GUI is
-still unchecked — see [`docs/implementation-strategy.md`](./docs/implementation-strategy.md).
+exists yet, there's no `GuiDocument.xml`/view-state support, and the FreeCAD GUI has only been
+checked by hand — see [`docs/implementation-strategy.md`](./docs/implementation-strategy.md).
 
 ```ts
 import { FreeCADDocument, saveFCStd } from '@lusarz/freecad-ts';
@@ -27,6 +28,11 @@ const body = doc.addBody();
 const sketch = body.newSketch('XY_Plane');
 sketch.addRectangle(0, 0, 40, 20);
 body.pad(sketch, { length: 10 });
+
+// Pockets: sketch on the same plane (here on top of the pad), then cut.
+const top = body.newSketch('XY_Plane', { offset: 10 });
+top.addRectangle(5, 5, 10, 10).addRectangle(25, 5, 10, 10); // two loops, two cuts
+body.pocket(top, { length: 4 }); // or { throughAll: true }
 
 await saveFCStd(doc, 'my-part.FCStd');
 ```

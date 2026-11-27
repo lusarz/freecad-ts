@@ -15,7 +15,7 @@ install was available during development — see
 0"). Treat that as the next thing to do before relying on this for anything real.
 
 ```ts
-import { FreeCADDocument, saveFCStd } from 'freecad-ts';
+import { FreeCADDocument, saveFCStd } from '@lusarz/freecad-ts';
 
 const doc = new FreeCADDocument({ label: 'My Part' });
 

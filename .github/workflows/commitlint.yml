@@ -1,0 +1,21 @@
+name: Commit lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  commitlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: lusarz/shared-workflows/.github/actions/setup-node-npm@main
+
+      - name: Validate commit messages
+        env:
+          FROM_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || 'HEAD~1' }}
+        run: npx commitlint --from $FROM_SHA --to HEAD --verbose

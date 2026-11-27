@@ -305,3 +305,34 @@ describe('Sketch.addCircle (round holes, round pads)', () => {
     expect(() => body.pocket(two, { length: 1 })).toThrow(/overlap or touch/);
   });
 });
+
+describe('nested pockets', () => {
+  it('accepts a seat with an axle hole through its floor, in either order, and rejects voids', () => {
+    for (const seatFirst of [true, false]) {
+      const body = new FreeCADDocument().addBody();
+      const base = body.newSketch('XY_Plane');
+      base.addRectangle(0, 0, 30, 20);
+      body.pad(base, { length: 8 });
+      const seat = body.newSketch('XY_Plane', { offset: 8 });
+      seat.addCircle({ x: 8, y: 10 }, 5);
+      const axle = body.newSketch('XY_Plane', { offset: 8 });
+      axle.addCircle({ x: 8, y: 10 }, 1.5);
+      const steps = [
+        () => body.pocket(seat, { length: 4 }),
+        () => body.pocket(axle, { throughAll: true }),
+      ];
+      for (const step of seatFirst ? steps : steps.reverse()) expect(step).not.toThrow();
+    }
+
+    const body = new FreeCADDocument().addBody();
+    const base = body.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 30, 20);
+    body.pad(base, { length: 8 });
+    const seat = body.newSketch('XY_Plane', { offset: 8 });
+    seat.addCircle({ x: 8, y: 10 }, 5);
+    body.pocket(seat, { length: 4 });
+    const buried = body.newSketch('XY_Plane', { offset: 3 }); // cuts z 1..3 under the seat floor
+    buried.addCircle({ x: 8, y: 10 }, 1.5);
+    expect(() => body.pocket(buried, { length: 2 })).toThrow(/enclosed void/);
+  });
+});

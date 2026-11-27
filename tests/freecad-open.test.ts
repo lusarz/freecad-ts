@@ -306,4 +306,76 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
     }
   }, 180_000);
+
+  it('loads nested cuts (seat + axle hole, counterbore, membrane) that FreeCAD rebuilds the same', async () => {
+    const doc = new FreeCADDocument({ label: 'Nested test' });
+    const PI = Math.PI;
+
+    // XY knuckle-like block, 30x20x8: a 623ZZ seat (d10, 4 deep) with a 3 mm axle hole through
+    // its floor, the axle pocketed first...
+    const block = doc.addBody();
+    const base = block.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 30, 20);
+    block.pad(base, { length: 8 });
+    const axle = block.newSketch('XY_Plane', { offset: 8 });
+    axle.addCircle({ x: 8, y: 10 }, 1.5);
+    block.pocket(axle, { throughAll: true });
+    const seat = block.newSketch('XY_Plane', { offset: 8 });
+    seat.addCircle({ x: 8, y: 10 }, 5);
+    block.pocket(seat, { length: 4 });
+    // ...a counterbore (square 2 deep, round 5 deep inside), both in one sketch...
+    const bore = block.newSketch('XY_Plane', { offset: 8 });
+    bore.addRectangle(18, 4, 8, 8);
+    block.pocket(bore, { length: 2 });
+    const boreHole = block.newSketch('XY_Plane', { offset: 8 });
+    boreHole.addCircle({ x: 22, y: 8 }, 1.5);
+    block.pocket(boreHole, { length: 5 });
+    // ...and a recess from the bottom under the counterbore, leaving a 1 mm membrane.
+    const under = block.newSketch('XY_Plane', { offset: 2 });
+    under.addCircle({ x: 22, y: 8 }, 3.5);
+    block.pocket(under, { length: 10 });
+
+    // XZ: a round boss-less hub: cylinder with a seat and an axle hole, seat pocketed first.
+    const hub = doc.addBody();
+    const hubBase = hub.newSketch('XZ_Plane');
+    hubBase.addCircle({ x: 0, y: 0 }, 8);
+    hub.pad(hubBase, { length: 6 });
+    const hubSeat = hub.newSketch('XZ_Plane', { offset: 6 });
+    hubSeat.addCircle({ x: 0, y: 0 }, 5);
+    hub.pocket(hubSeat, { length: 3 });
+    const hubAxle = hub.newSketch('XZ_Plane', { offset: 6 });
+    hubAxle.addCircle({ x: 0, y: 0 }, 1.5);
+    hub.pocket(hubAxle, { throughAll: true });
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    const v0 = 30 * 20 * 8;
+    const afterAxle = v0 - 2.25 * PI * 8;
+    const afterSeat = afterAxle - (25 - 2.25) * PI * 4;
+    const afterBore = afterSeat - 64 * 2;
+    const afterBoreHole = afterBore - 2.25 * PI * 3; // from z = 6 down to z = 3
+    // The recess (r 3.5, z 0..2) lies under the counterbore; inside the bore hole's footprint the
+    // material was z 0..3, now z 2..3.
+    const afterUnder = afterBoreHole - 12.25 * PI * 2;
+    const hubPad = 64 * PI * 6;
+    const expected = [
+      ['Pad', v0],
+      ['Pocket', afterAxle],
+      ['Pocket001', afterSeat],
+      ['Pocket002', afterBore],
+      ['Pocket003', afterBoreHole],
+      ['Pocket004', afterUnder],
+      ['Body', afterUnder],
+      ['Pad001', hubPad],
+      ['Pocket005', hubPad - 25 * PI * 3],
+      ['Pocket006', hubPad - 25 * PI * 3 - 2.25 * PI * 3],
+    ] as const;
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+    }
+  }, 180_000);
 });

@@ -273,9 +273,12 @@ export class Sketch implements ObjectBuilder {
  * can build directly:
  * - every pocket sketch is on the same standard plane as the pad's (any offset), so all cuts run
  *   along the pad's axis;
- * - each pocket loop lies strictly inside the pad's outline and shares no point with any other
- *   cut (a pad's inner loops, earlier pockets, or the same sketch's other loops);
- * - each cut reaches the solid's top or bottom face (a hole or a recess, never an enclosed void).
+ * - each pocket loop lies strictly inside the pad's outline, and relative to every other cut (a
+ *   pad's inner loops, earlier pockets, the same sketch's other loops) it is either strictly
+ *   inside, strictly around, or fully apart — never touching or partly overlapping. Nesting gives
+ *   a bearing seat with an axle hole through its floor, or a counterbore;
+ * - inside each loop, what's left must be one solid layer: a cut can't leave material both above
+ *   and below it (an enclosed void), and must remove something.
  * Anything else throws instead of writing a file whose stored shape is wrong.
  */
 export class Body implements ObjectBuilder {

@@ -2,11 +2,16 @@
   "name": "@lusarz/freecad-ts",
   "version": "0.6.1",
   "description": "TypeScript library for writing .FCStd files compatible with FreeCAD",
-  "type": "module",
-  "license": "MIT",
-  "engines": {
-    "node": ">=20"
+  "homepage": "https://github.com/lusarz/freecad-ts#readme",
+  "bugs": {
+    "url": "https://github.com/lusarz/freecad-ts/issues"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lusarz/freecad-ts.git"
+  },
+  "license": "MIT",
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -19,15 +24,18 @@
     "dist"
   ],
   "scripts": {
+    "audit": "npx @lusarz/npm-project-kit audit .",
     "build": "tsc -p tsconfig.build.json",
     "dev": "vitest",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "outdated": "npm-check-updates",
+    "outdated:fix": "npm-check-updates --target minor -u",
+    "prepack": "npm run build",
     "prepare": "husky",
-    "prepack": "npm run build"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "fflate": "^0.8.2"
@@ -36,24 +44,23 @@
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@eslint/js": "^10.0.1",
+    "@lusarz/eslint-config": "^1.0.6",
+    "@lusarz/prettier-config": "^1.0.3",
+    "@lusarz/tsconfig": "^1.0.4",
     "@semantic-release/git": "^11.0.1",
     "@types/node": "^22.10.2",
     "eslint": "^10.1.8",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",
+    "npm-check-updates": "*",
     "prettier": "^3.4.2",
     "semantic-release": "^25.0.9",
-    "typescript": "^5.7.2",
+    "typescript": "~6.0.0",
     "typescript-eslint": "^8.73.0",
     "vitest": "^5.1.1"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/lusarz/freecad-ts.git"
-  },
-  "homepage": "https://github.com/lusarz/freecad-ts#readme",
-  "bugs": {
-    "url": "https://github.com/lusarz/freecad-ts/issues"
+  "engines": {
+    "node": ">=20"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

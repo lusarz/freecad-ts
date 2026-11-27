@@ -1,13 +1,4 @@
-import {
-  add,
-  cross,
-  dot,
-  length,
-  normalize,
-  scale,
-  subtract,
-  type Vector3,
-} from '../math/vector3.js';
+import { add, cross, dot, length, normalize, scale, subtract, type Vector3 } from '../math/vector3.js';
 import { buildPolyhedronBrep, type PolyhedronFace } from './polyhedron.js';
 
 /**

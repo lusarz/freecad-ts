@@ -78,9 +78,7 @@ export function buildWiresBrep(
       const { center, radius } = loop;
       if (!(radius > 0)) throw new RangeError(`A circle needs a positive radius (got ${radius})`);
       const vertex = builder.addVertex({ x: center.x + radius, y: center.y, z: center.z });
-      return builder.addWire([
-        { edge: builder.addCircleEdge(center, radius, vertex), forward: true },
-      ]);
+      return builder.addWire([{ edge: builder.addCircleEdge(center, radius, vertex), forward: true }]);
     }
     const points = loop;
     const n = points.length;
@@ -112,8 +110,7 @@ class WireBuilder {
 
   addVertex(point: Vector3): number {
     return this.tshapes.add(
-      () =>
-        `Ve\n0.000000100000000\n${real15(point.x)} ${real15(point.y)} ${real15(point.z)}\n0 0\n\n0101101\n*`,
+      () => `Ve\n0.000000100000000\n${real15(point.x)} ${real15(point.y)} ${real15(point.z)}\n0 0\n\n0101101\n*`,
     );
   }
 
@@ -132,14 +129,7 @@ class WireBuilder {
 
   /** An arc: the circle curve (axis +Z, x +X) between parameters `from` < `to`, from vertex
    * `start` (at `from`) to `end` (at `to`). */
-  addArcEdge(
-    center: Vector3,
-    radius: number,
-    from: number,
-    to: number,
-    start: number,
-    end: number,
-  ): number {
+  addArcEdge(center: Vector3, radius: number, from: number, to: number, start: number, end: number): number {
     const c = `${real15(center.x)} ${real15(center.y)} ${real15(center.z)}`;
     this.curves.push(
       `2 ${c} ${real15(0)} ${real15(0)} ${real15(1)} ${real15(1)} ${real15(0)} ${real15(0)} ${real15(0)} ${real15(1)} ${real15(0)} ${real15(radius)}`,
@@ -152,13 +142,7 @@ class WireBuilder {
     );
   }
 
-  addEdge(
-    point: Vector3,
-    dir: Vector3,
-    len: number,
-    startVertex: number,
-    endVertex: number,
-  ): number {
+  addEdge(point: Vector3, dir: Vector3, len: number, startVertex: number, endVertex: number): number {
     this.curves.push(
       `1 ${real15(point.x)} ${real15(point.y)} ${real15(point.z)} ${real15(dir.x)} ${real15(dir.y)} ${real15(dir.z)} `,
     );
@@ -172,15 +156,12 @@ class WireBuilder {
 
   addWire(edges: readonly { edge: number; forward: boolean }[]): number {
     return this.tshapes.add(
-      (ref) =>
-        `Wi\n\n0101100\n${edges.map((e) => `${e.forward ? '+' : '-'}${ref(e.edge)} 0`).join(' ')} *`,
+      (ref) => `Wi\n\n0101100\n${edges.map((e) => `${e.forward ? '+' : '-'}${ref(e.edge)} 0`).join(' ')} *`,
     );
   }
 
   addCompound(children: readonly number[]): number {
-    return this.tshapes.add(
-      (ref) => `Co\n\n1100000\n${children.map((c) => `+${ref(c)} 0`).join(' ')} *`,
-    );
+    return this.tshapes.add((ref) => `Co\n\n1100000\n${children.map((c) => `+${ref(c)} 0`).join(' ')} *`);
   }
 
   render(rootWire: number, placement: Placement): string {

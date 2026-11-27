@@ -28,10 +28,7 @@ export interface DocumentMetadata {
  *   real FreeCAD open (see docs/implementation-strategy.md "Open risks") but should be harmless,
  *   since they carry no persisted value in the files that do include them either.
  */
-export function renderDocumentXml(
-  metadata: DocumentMetadata,
-  objects: readonly FreeCADObject[],
-): string {
+export function renderDocumentXml(metadata: DocumentMetadata, objects: readonly FreeCADObject[]): string {
   const documentProperties: readonly PropertyField[] = [
     { name: 'Comment', value: { kind: 'App::PropertyString', value: '' } },
     { name: 'Company', value: { kind: 'App::PropertyString', value: '' } },
@@ -61,9 +58,7 @@ export function renderDocumentXml(
   lines.push('<!--');
   lines.push(' FreeCAD Document, see https://www.freecad.org for more information...');
   lines.push('-->');
-  lines.push(
-    '<Document SchemaVersion="4" ProgramVersion="freecad-ts" FileVersion="1" StringHasher="1">',
-  );
+  lines.push('<Document SchemaVersion="4" ProgramVersion="freecad-ts" FileVersion="1" StringHasher="1">');
   lines.push('  <StringHasher saveall="0" threshold="0" count="0" new="1"/>');
   lines.push('  <StringHasher2  count="0">', '<![CDATA[', ']]>', '  </StringHasher2>');
   lines.push(`  <Properties Count="${documentProperties.length}" TransientCount="0">`);

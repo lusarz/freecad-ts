@@ -99,9 +99,7 @@ function sameIntervals(a: Intervals, b: Intervals): boolean {
 /** Builds the containment tree and each region's material, checking the model's rules. */
 export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
   if (!(prism.top - prism.bottom > EPSILON)) {
-    throw new RangeError(
-      `Prism height must be positive (bottom ${prism.bottom}, top ${prism.top})`,
-    );
+    throw new RangeError(`Prism height must be positive (bottom ${prism.bottom}, top ${prism.top})`);
   }
   if (prism.outer.kind === 'circle' && !(prism.outer.radius > EPSILON)) {
     throw new RangeError('A circle needs a positive radius');
@@ -189,9 +187,7 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
   // Every step must change something inside its loop.
   steps.forEach((step, s) => {
     const nodes = subtree(nodeOf[s]!);
-    const changed = nodes.some(
-      (i) => !sameIntervals(evaluate(i, steps.length), evaluate(i, steps.length, s)),
-    );
+    const changed = nodes.some((i) => !sameIntervals(evaluate(i, steps.length), evaluate(i, steps.length, s)));
     if (!changed) {
       const before = nodes.map((i) => evaluate(i, s));
       throw new RangeError(
@@ -265,10 +261,8 @@ export function cutPrismVolume(prism: CutPrism): number {
  */
 export function buildCutPrismBrep(prism: CutPrism): string {
   const { loops, parent, children, material } = analyzeCutPrism(prism);
-  const toGlobal = (x: number, y: number, z: number): Vector3 =>
-    transformPoint(prism.frame, { x, y, z });
-  const direction = (x: number, y: number, z: number): Vector3 =>
-    transformDirection(prism.frame, { x, y, z });
+  const toGlobal = (x: number, y: number, z: number): Vector3 => transformPoint(prism.frame, { x, y, z });
+  const direction = (x: number, y: number, z: number): Vector3 => transformDirection(prism.frame, { x, y, z });
   const up = direction(0, 0, 1);
   const down = direction(0, 0, -1);
 
@@ -340,9 +334,7 @@ export function buildCutPrismBrep(prism: CutPrism): string {
     const starts = segments.map(segmentStart);
     const lowRing = starts.map((p) => addVertex(toGlobal(p.x, p.y, lo)));
     const highRing = starts.map((p) => addVertex(toGlobal(p.x, p.y, hi)));
-    const verticals = starts.map((_, k) =>
-      addEdge({ kind: 'line', start: lowRing[k]!, end: highRing[k]! }),
-    );
+    const verticals = starts.map((_, k) => addEdge({ kind: 'line', start: lowRing[k]!, end: highRing[k]! }));
     const lowRim: SolidEdgeUse[] = [];
     const highRim: SolidEdgeUse[] = [];
     segments.forEach((seg, k) => {
@@ -429,8 +421,7 @@ export function buildCutPrismBrep(prism: CutPrism): string {
   for (let i = 1; i < loops.length; i++) {
     const outside = material[parent[i]!];
     const own = material[i];
-    const only = (a: Interval, b: Interval): Intervals =>
-      a ? (b ? subtract([a], b.lo, b.hi) : [a]) : [];
+    const only = (a: Interval, b: Interval): Intervals => (a ? (b ? subtract([a], b.lo, b.hi) : [a]) : []);
     for (const band of only(outside, own)) addBand(i, band.lo, band.hi, false);
     for (const band of only(own, outside)) addBand(i, band.lo, band.hi, true);
   }

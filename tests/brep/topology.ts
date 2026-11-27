@@ -47,9 +47,7 @@ function readCurves(lines: readonly string[]): Curve[] {
         type: 2,
         nums,
         at: (t) =>
-          [0, 1, 2].map(
-            (k) => nums[1 + k]! + r * (Math.cos(t) * nums[7 + k]! + Math.sin(t) * nums[10 + k]!),
-          ) as Vec,
+          [0, 1, 2].map((k) => nums[1 + k]! + r * (Math.cos(t) * nums[7 + k]! + Math.sin(t) * nums[10 + k]!)) as Vec,
       };
     }
     throw new Error(`Curve ${i + 1} is neither a line nor a circle (type ${nums[0]})`);
@@ -120,9 +118,7 @@ export function readTopology(brep: string): Topology {
       const printed = Number(tokens[t]!.slice(1));
       const child = resolve(printed);
       if (!(child >= 1 && child < position)) {
-        problems.push(
-          `${record[0]} #${position}: reference ${tokens[t]} -> #${child} is not an earlier record`,
-        );
+        problems.push(`${record[0]} #${position}: reference ${tokens[t]} -> #${child} is not an earlier record`);
       }
       children.push({
         orientation: tokens[t]![0]!,
@@ -159,8 +155,7 @@ export function readTopology(brep: string): Topology {
   });
   /** A vertex as placed: the same vertex under another Location is another point. Real FreeCAD
    * pads reuse one bottom vertex for the top through a translation Location (`+24 5 -24 7`). */
-  const key = (ref: { position: number; location: number } | undefined) =>
-    ref && `${ref.position}@${ref.location}`;
+  const key = (ref: { position: number; location: number } | undefined) => ref && `${ref.position}@${ref.location}`;
 
   for (const edge of shapes.filter((s) => s.type === 'Ed')) {
     const [kind, curve, location, first, last] = edge.lines[2]!.trim().split(/\s+/).map(Number);
@@ -170,10 +165,8 @@ export function readTopology(brep: string): Topology {
     if (start?.location || end?.location) continue; // located vertex: would need the matrix
     const s = start && vertexPoint(start.position);
     const e = end && vertexPoint(end.position);
-    if (!s || !near(eval_(first!), s))
-      problems.push(`Ed #${edge.position}: curve start doesn't match its + vertex`);
-    if (!e || !near(eval_(last!), e))
-      problems.push(`Ed #${edge.position}: curve end doesn't match its - vertex`);
+    if (!s || !near(eval_(first!), s)) problems.push(`Ed #${edge.position}: curve start doesn't match its + vertex`);
+    if (!e || !near(eval_(last!), e)) problems.push(`Ed #${edge.position}: curve end doesn't match its - vertex`);
   }
 
   for (const wire of shapes.filter((s) => s.type === 'Wi')) {
@@ -187,9 +180,7 @@ export function readTopology(brep: string): Topology {
       const edge = at(c.position);
       if (edge?.type !== 'Ed') return undefined;
       const { start, end } = ends(edge);
-      return c.orientation === '+'
-        ? { from: key(start), to: key(end) }
-        : { from: key(end), to: key(start) };
+      return c.orientation === '+' ? { from: key(start), to: key(end) } : { from: key(end), to: key(start) };
     });
     // OCCT doesn't keep a wire's edges in chain order (real FreeCAD boxes don't), so check that
     // the wire is closed: every vertex is entered exactly as often as it is left.
@@ -201,9 +192,7 @@ export function readTopology(brep: string): Topology {
     }
     for (const [vertex, count] of balance) {
       if (count !== 0 || vertex === undefined) {
-        problems.push(
-          `Wi #${wire.position}: vertex ${vertex} is left ${count} more time(s) than entered`,
-        );
+        problems.push(`Wi #${wire.position}: vertex ${vertex} is left ${count} more time(s) than entered`);
       }
     }
   }
@@ -242,16 +231,10 @@ export function solidVolume(topology: Topology, brep: string): number {
   const curves = readCurves(lines);
   const surfaces = readSurfaces(lines);
   const at = (position: number) => topology.shapes[position - 1]!;
-  const point = (position: number): Vec =>
-    at(position).lines[2]!.trim().split(/\s+/).map(Number) as Vec;
+  const point = (position: number): Vec => at(position).lines[2]!.trim().split(/\s+/).map(Number) as Vec;
   const sign = (orientation: string) => (orientation === '-' ? -1 : 1);
-  const sub = (a: readonly number[], b: readonly number[]): Vec => [
-    a[0]! - b[0]!,
-    a[1]! - b[1]!,
-    a[2]! - b[2]!,
-  ];
-  const dot = (a: readonly number[], b: readonly number[]) =>
-    a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  const sub = (a: readonly number[], b: readonly number[]): Vec => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+  const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
   const cross = (a: readonly number[], b: readonly number[]): Vec => [
     a[1]! * b[2]! - a[2]! * b[1]!,
     a[2]! * b[0]! - a[0]! * b[2]!,
@@ -264,12 +247,7 @@ export function solidVolume(topology: Topology, brep: string): number {
       const surface = surfaces[Number(face.lines[1]!.trim().split(/\s+/)[2]) - 1]!;
       const faceSign = sign(faceRef.orientation);
       if (surface[0] === 2) {
-        const [z, x, y, r] = [
-          surface.slice(4, 7),
-          surface.slice(7, 10),
-          surface.slice(10, 13),
-          surface[13]!,
-        ];
+        const [z, x, y, r] = [surface.slice(4, 7), surface.slice(7, 10), surface.slice(10, 13), surface[13]!];
         const origin = surface.slice(1, 4);
         const direct = dot(cross(z, x), y) > 0;
         // The face's (u, v) extent, from its circle/arc edges (parameter = u, centre height = v).
@@ -284,11 +262,8 @@ export function solidVolume(topology: Topology, brep: string): number {
             [v0, v1] = [Math.min(v0, v), Math.max(v1, v)];
           }
         }
-        const e = [0, 1, 2].map(
-          (k) => x[k]! * (Math.sin(u1) - Math.sin(u0)) - y[k]! * (Math.cos(u1) - Math.cos(u0)),
-        );
-        volume +=
-          (faceSign * (direct ? 1 : -1) * r * (v1 - v0) * (dot(origin, e) + r * (u1 - u0))) / 3;
+        const e = [0, 1, 2].map((k) => x[k]! * (Math.sin(u1) - Math.sin(u0)) - y[k]! * (Math.cos(u1) - Math.cos(u0)));
+        volume += (faceSign * (direct ? 1 : -1) * r * (v1 - v0) * (dot(origin, e) + r * (u1 - u0))) / 3;
         continue;
       }
       const area: Vec = [0, 0, 0];
@@ -306,9 +281,7 @@ export function solidVolume(topology: Topology, brep: string): number {
             const chord = sub(curve.at(t1!), curve.at(t0!));
             const xy = cross(curve.nums.slice(7, 10), curve.nums.slice(10, 13));
             const cc = cross(c, chord);
-            contribution = [0, 1, 2].map(
-              (k) => (traversal * (cc[k]! + r * r * (t1! - t0!) * xy[k]!)) / 2,
-            ) as Vec;
+            contribution = [0, 1, 2].map((k) => (traversal * (cc[k]! + r * r * (t1! - t0!) * xy[k]!)) / 2) as Vec;
           } else {
             let s = point(edge.children.find((c) => c.orientation === '+')!.position);
             let e = point(edge.children.find((c) => c.orientation === '-')!.position);

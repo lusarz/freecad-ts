@@ -126,10 +126,7 @@ function renderMap(map: ReadonlyMap<string, string>, indent: string): string {
     return `${indent}<Map count="0">\n${indent}</Map>`;
   }
   const items = [...map.entries()]
-    .map(
-      ([key, val]) =>
-        `${indent}  <Item key="${escapeXmlAttribute(key)}" value="${escapeXmlAttribute(val)}"/>`,
-    )
+    .map(([key, val]) => `${indent}  <Item key="${escapeXmlAttribute(key)}" value="${escapeXmlAttribute(val)}"/>`)
     .join('\n');
   return `${indent}<Map count="${map.size}">\n${items}\n${indent}</Map>`;
 }
@@ -156,9 +153,7 @@ function renderLinkList(names: readonly string[], indent: string): string {
   if (names.length === 0) {
     return `${indent}<LinkList count="0">\n${indent}</LinkList>`;
   }
-  const items = names
-    .map((name) => `${indent}  <Link value="${escapeXmlAttribute(name)}"/>`)
-    .join('\n');
+  const items = names.map((name) => `${indent}  <Link value="${escapeXmlAttribute(name)}"/>`).join('\n');
   return `${indent}<LinkList count="${names.length}">\n${items}\n${indent}</LinkList>`;
 }
 
@@ -166,9 +161,7 @@ function renderLinkSub(object: string, subElements: readonly string[], indent: s
   if (subElements.length === 0) {
     return `${indent}<LinkSub value="${escapeXmlAttribute(object)}" count="0">\n${indent}</LinkSub>`;
   }
-  const items = subElements
-    .map((sub) => `${indent}  <Sub value="${escapeXmlAttribute(sub)}"/>`)
-    .join('\n');
+  const items = subElements.map((sub) => `${indent}  <Sub value="${escapeXmlAttribute(sub)}"/>`).join('\n');
   return (
     `${indent}<LinkSub value="${escapeXmlAttribute(object)}" count="${subElements.length}">\n` +
     `${items}\n${indent}</LinkSub>`
@@ -242,12 +235,7 @@ function renderConstraintList(constraints: readonly SketchConstraint[], indent: 
 const UNUSED_REF: SketchPointRef = { geometry: -2000, pos: 0 };
 
 function renderConstraint(constraint: SketchConstraint, indent: string): string {
-  const base = (
-    type: number,
-    value: number,
-    first: SketchPointRef,
-    second: SketchPointRef,
-  ): string =>
+  const base = (type: number, value: number, first: SketchPointRef, second: SketchPointRef): string =>
     `${indent}<Constrain Name="" Type="${type}" Value="${formatDocFloat(value)}" ` +
     `First="${first.geometry}" FirstPos="${first.pos}" Second="${second.geometry}" SecondPos="${second.pos}" ` +
     `Third="-2000" ThirdPos="0" LabelDistance="10.0000000000000000" LabelPosition="0.0000000000000000" ` +

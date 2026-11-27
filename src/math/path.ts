@@ -37,9 +37,7 @@ export function segmentEnd(s: PathSegment): Vector2 {
 }
 
 export function reverseSegment(s: PathSegment): PathSegment {
-  return s.kind === 'line'
-    ? { kind: 'line', start: s.end, end: s.start }
-    : { ...s, from: s.to, to: s.from };
+  return s.kind === 'line' ? { kind: 'line', start: s.end, end: s.start } : { ...s, from: s.to, to: s.from };
 }
 
 /** The same closed path traversed the other way. */
@@ -57,8 +55,7 @@ export function pathSignedArea(segments: readonly PathSegment[]): number {
     const b = segmentEnd(s);
     if (s.kind === 'line') twice += a.x * b.y - b.x * a.y;
     else {
-      twice +=
-        s.center.x * (b.y - a.y) - s.center.y * (b.x - a.x) + s.radius * s.radius * (s.to - s.from);
+      twice += s.center.x * (b.y - a.y) - s.center.y * (b.x - a.x) + s.radius * s.radius * (s.to - s.from);
     }
   }
   return twice / 2;
@@ -106,12 +103,7 @@ function circleLinePoints(center: Vector2, radius: number, a: Vector2, b: Vector
 }
 
 /** Points where two circles meet (0, 1 or 2); `undefined` when they coincide. */
-function circleCirclePoints(
-  c1: Vector2,
-  r1: number,
-  c2: Vector2,
-  r2: number,
-): Vector2[] | undefined {
+function circleCirclePoints(c1: Vector2, r1: number, c2: Vector2, r2: number): Vector2[] | undefined {
   const dx = c2.x - c1.x;
   const dy = c2.y - c1.y;
   const d = Math.hypot(dx, dy);
@@ -161,20 +153,14 @@ export function segmentContacts(s: PathSegment, t: PathSegment): Vector2[] | 'ov
     const points = circleCirclePoints(s.center, s.radius, t.center, t.radius);
     if (points === undefined) {
       // Same circle: overlapping if the angular ranges share more than an end point.
-      const ends = [segmentStart(t), segmentEnd(t)].filter((p) =>
-        onArcAngle(s, angleOf(s.center, p)),
-      );
-      ends.push(
-        ...[segmentStart(s), segmentEnd(s)].filter((p) => onArcAngle(t, angleOf(t.center, p))),
-      );
+      const ends = [segmentStart(t), segmentEnd(t)].filter((p) => onArcAngle(s, angleOf(s.center, p)));
+      ends.push(...[segmentStart(s), segmentEnd(s)].filter((p) => onArcAngle(t, angleOf(t.center, p))));
       const distinct = ends.filter((p, i) => ends.findIndex((q) => near(p, q)) === i);
       if (distinct.length >= 2) return 'overlap';
       // Two distinct shared end points can't happen without overlap; one is a touch.
       return distinct;
     }
-    return points.filter(
-      (p) => onArcAngle(s, angleOf(s.center, p)) && onArcAngle(t, angleOf(t.center, p)),
-    );
+    return points.filter((p) => onArcAngle(s, angleOf(s.center, p)) && onArcAngle(t, angleOf(t.center, p)));
   }
   const [arc, line] = s.kind === 'arc' ? [s, t] : [t, s];
   if (arc.kind !== 'arc' || line.kind !== 'line') return [];

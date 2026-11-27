@@ -1,11 +1,11 @@
 // @ts-check
-import js from '@eslint/js';
+import lusarzConfig from '@lusarz/eslint-config';
 import tseslint from 'typescript-eslint';
 import eslintConfigPrettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   { ignores: ['dist/**', 'coverage/**', 'node_modules/**'] },
-  js.configs.recommended,
+  ...lusarzConfig,
   {
     files: ['**/*.ts'],
     extends: [...tseslint.configs.recommendedTypeChecked],
@@ -16,10 +16,19 @@ export default tseslint.config(
       },
     },
     rules: {
-      '@typescript-eslint/no-unused-vars': [
-        'warn',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
-      ],
+      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    },
+  },
+  {
+    // Repo-specific overrides of @lusarz/eslint-config:
+    // - `../` imports: the shared tsconfig's `@/*` alias isn't rewritten by tsc, so it would
+    //   break the published dist/; relative imports stay until a build-safe alias exists.
+    // - fs / sync APIs: tests read fixture files and run freecadcmd synchronously, and fflate's
+    //   zipSync/unzipSync is the intended in-memory zip API, not blocking I/O.
+    rules: {
+      'no-restricted-imports': 'off',
+      'local/no-fs-import': 'off',
+      'n/no-sync': 'off',
     },
   },
   eslintConfigPrettier,

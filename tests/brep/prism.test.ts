@@ -22,9 +22,7 @@ function parseSurfaces(brep: string): {
 }
 
 function parseVertices(brep: string): Vector3[] {
-  const lines = brep
-    .split('\n')
-    .filter((line) => /^-?\d+\.\d+ -?\d+\.\d+ -?\d+\.\d+$/.test(line.trim()));
+  const lines = brep.split('\n').filter((line) => /^-?\d+\.\d+ -?\d+\.\d+ -?\d+\.\d+$/.test(line.trim()));
   return lines.map((line) => {
     const [x, y, z] = line.trim().split(' ').map(Number);
     return { x: x!, y: y!, z: z! };
@@ -100,10 +98,7 @@ describe.each([
 
   it('points every face normal outward', () => {
     const surfaces = parseSurfaces(brep);
-    const solidCentroid = centroid([
-      ...base,
-      ...base.map((p) => ({ x: p.x, y: p.y, z: p.z + extrude.z })),
-    ]);
+    const solidCentroid = centroid([...base, ...base.map((p) => ({ x: p.x, y: p.y, z: p.z + extrude.z }))]);
     for (const s of surfaces) {
       const outward = dot(s.normal, sub(s.point, solidCentroid));
       expect(outward).toBeGreaterThan(0);
@@ -122,9 +117,5 @@ describe.each([
 });
 
 function close(a: Vector3, b: Vector3, tolerance = 1e-6): boolean {
-  return (
-    Math.abs(a.x - b.x) < tolerance &&
-    Math.abs(a.y - b.y) < tolerance &&
-    Math.abs(a.z - b.z) < tolerance
-  );
+  return Math.abs(a.x - b.x) < tolerance && Math.abs(a.y - b.y) < tolerance && Math.abs(a.z - b.z) < tolerance;
 }

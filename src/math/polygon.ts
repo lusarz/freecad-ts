@@ -51,9 +51,7 @@ export function segmentsTouch(a1: Vector2, a2: Vector2, b1: Vector2, b2: Vector2
   if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
     return true;
   }
-  return (
-    onSegment(a1, b1, b2) || onSegment(a2, b1, b2) || onSegment(b1, a1, a2) || onSegment(b2, a1, a2)
-  );
+  return onSegment(a1, b1, b2) || onSegment(a2, b1, b2) || onSegment(b1, a1, a2) || onSegment(b2, a1, a2);
 }
 
 function edges(loop: readonly Vector2[]): [Vector2, Vector2][] {
@@ -112,10 +110,7 @@ function boundariesTouch(a: readonly Vector2[], b: readonly Vector2[]): boolean 
 }
 
 /** Whether simple polygon `inner` lies strictly inside simple polygon `outer` (no shared points). */
-export function polygonStrictlyInside(
-  inner: readonly Vector2[],
-  outer: readonly Vector2[],
-): boolean {
+export function polygonStrictlyInside(inner: readonly Vector2[], outer: readonly Vector2[]): boolean {
   return !boundariesTouch(inner, outer) && pointStrictlyInside(inner[0]!, outer);
 }
 

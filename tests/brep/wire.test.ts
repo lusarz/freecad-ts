@@ -22,9 +22,7 @@ describe('buildWireBrep', () => {
 
   it('places exactly the given points as vertices', () => {
     const brep = buildWireBrep(square, IDENTITY_PLACEMENT);
-    const coordinateLines = brep
-      .split('\n')
-      .filter((line) => /^-?\d+\.\d+ -?\d+\.\d+ -?\d+\.\d+$/.test(line.trim()));
+    const coordinateLines = brep.split('\n').filter((line) => /^-?\d+\.\d+ -?\d+\.\d+ -?\d+\.\d+$/.test(line.trim()));
     expect(coordinateLines).toHaveLength(square.length);
     for (const p of square) {
       const expected = `${p.x.toFixed(15)} ${p.y.toFixed(15)} ${p.z.toFixed(15)}`;

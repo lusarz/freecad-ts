@@ -9,9 +9,7 @@ import { IDENTITY_PLACEMENT } from '../../src/math/placement.js';
 import { readTopology, rootType } from './topology.js';
 
 const sample = async (file: string, entry: string) =>
-  strFromU8(
-    unzipSync(await readFile(new URL(`../../docs/samples/${file}`, import.meta.url)))[entry]!,
-  );
+  strFromU8(unzipSync(await readFile(new URL(`../../docs/samples/${file}`, import.meta.url)))[entry]!);
 
 describe('readTopology (checked against real FreeCAD files first)', () => {
   it.each([

@@ -85,12 +85,8 @@ export function buildOriginObjects(names: OriginNames): readonly FreeCADObject[]
   const axisRoles: readonly StandardAxisName[] = ['X_Axis', 'Y_Axis', 'Z_Axis'];
   const planeRoles: readonly StandardPlaneName[] = ['XY_Plane', 'XZ_Plane', 'YZ_Plane'];
 
-  const axes = axisRoles.map((role) =>
-    buildDatum('App::Line', names[role], role, STANDARD_AXIS_PLACEMENTS[role]),
-  );
-  const planes = planeRoles.map((role) =>
-    buildDatum('App::Plane', names[role], role, STANDARD_PLANE_PLACEMENTS[role]),
-  );
+  const axes = axisRoles.map((role) => buildDatum('App::Line', names[role], role, STANDARD_AXIS_PLACEMENTS[role]));
+  const planes = planeRoles.map((role) => buildDatum('App::Plane', names[role], role, STANDARD_PLANE_PLACEMENTS[role]));
 
   const originFeatures: PropertyField = {
     name: 'OriginFeatures',
@@ -114,12 +110,7 @@ export function buildOriginObjects(names: OriginNames): readonly FreeCADObject[]
   return [origin, ...axes, ...planes];
 }
 
-function buildDatum(
-  type: 'App::Line' | 'App::Plane',
-  name: string,
-  role: string,
-  placement: Placement,
-): FreeCADObject {
+function buildDatum(type: 'App::Line' | 'App::Plane', name: string, role: string, placement: Placement): FreeCADObject {
   return {
     type,
     name,

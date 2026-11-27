@@ -28,10 +28,7 @@ export interface PolyhedronFace {
  *
  * Coordinates are used as given (one identity `Locations` entry), like `prism.ts`.
  */
-export function buildPolyhedronBrep(
-  vertices: readonly Vector3[],
-  faces: readonly PolyhedronFace[],
-): string {
+export function buildPolyhedronBrep(vertices: readonly Vector3[], faces: readonly PolyhedronFace[]): string {
   // --- Faces' planes and oriented loops ---
   const planes = faces.map((face, f) => {
     const outer = face.loops[0];
@@ -95,9 +92,7 @@ export function buildPolyhedronBrep(
   });
   for (const [key, edge] of edges) {
     if (edge.faces.length !== 2) {
-      throw new RangeError(
-        `Edge ${key} borders ${edge.faces.length} face(s); the solid isn't closed`,
-      );
+      throw new RangeError(`Edge ${key} borders ${edge.faces.length} face(s); the solid isn't closed`);
     }
   }
 

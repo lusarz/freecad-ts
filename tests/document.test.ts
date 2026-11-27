@@ -15,9 +15,7 @@ describe('FreeCADDocument', () => {
   it('rejects an explicit name that collides with an existing object', () => {
     const doc = new FreeCADDocument();
     doc.addBox({ name: 'MyBox', length: 1, width: 1, height: 1 });
-    expect(() => doc.addBox({ name: 'MyBox', length: 2, width: 2, height: 2 })).toThrow(
-      /already used/,
-    );
+    expect(() => doc.addBox({ name: 'MyBox', length: 2, width: 2, height: 2 })).toThrow(/already used/);
   });
 
   it('produces a Document.xml referencing the box and a matching .brp file', () => {

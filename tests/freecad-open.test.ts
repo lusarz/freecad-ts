@@ -160,10 +160,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
 
   it('loads Pad -> Pocket chains whose stored solids match what FreeCAD rebuilds', async () => {
     const doc = new FreeCADDocument({ label: 'Pocket test' });
-    const poly = (
-      sketch: ReturnType<typeof body.newSketch>,
-      pts: readonly (readonly [number, number])[],
-    ) =>
+    const poly = (sketch: ReturnType<typeof body.newSketch>, pts: readonly (readonly [number, number])[]) =>
       pts.forEach(([x, y], i) => {
         const [nx, ny] = pts[(i + 1) % pts.length]!;
         sketch.addLine({ x, y }, { x: nx, y: ny });
@@ -223,14 +220,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape.volume, name).toBeCloseTo(volume, 6);
       expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
     }
-    for (const name of [
-      'Sketch',
-      'Sketch001',
-      'Sketch002',
-      'Sketch003',
-      'Sketch004',
-      'Sketch005',
-    ]) {
+    for (const name of ['Sketch', 'Sketch001', 'Sketch002', 'Sketch003', 'Sketch004', 'Sketch005']) {
       expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
     }
   }, 180_000);
@@ -428,10 +418,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
     expect(shape('Body001').volume).toBeCloseTo(36 * Math.PI * 4 - 16, 6);
     for (const name of ['Body', 'Pocket', 'Body001', 'Pocket001']) {
       expect(shape(name), name).toMatchObject({ null: false, valid: true, solids: 1 });
-      expect(shape(name).recomputed.volume, `${name} recomputed`).toBeCloseTo(
-        shape(name).volume,
-        6,
-      );
+      expect(shape(name).recomputed.volume, `${name} recomputed`).toBeCloseTo(shape(name).volume, 6);
       close(shape(name).recomputed.bbox, shape(name).bbox!, `${name} recomputed bbox`);
     }
   }, 180_000);
@@ -509,9 +496,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
       expect(shape.volume, name).toBeCloseTo(volume, 6);
       expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
-      shape.bbox!.forEach((b, k) =>
-        expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6),
-      );
+      shape.bbox!.forEach((b, k) => expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6));
     }
   }, 180_000);
 
@@ -528,9 +513,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
     plate.pad(base, { length: 4 });
     // ...two angled adjustment slots through it...
     const slots = plate.newSketch('XY_Plane', { offset: 4 });
-    slots
-      .addSlot({ x: 6, y: 6 }, { x: 14, y: 12 }, 1.6)
-      .addSlot({ x: 26, y: 6 }, { x: 34, y: 6 }, 1.6);
+    slots.addSlot({ x: 6, y: 6 }, { x: 14, y: 12 }, 1.6).addSlot({ x: 26, y: 6 }, { x: 34, y: 6 }, 1.6);
     plate.pocket(slots, { throughAll: true });
     // ...a rounded seat with a slot through its floor...
     const seat = plate.newSketch('XY_Plane', { offset: 4 });
@@ -578,18 +561,9 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
       expect(shape.volume, name).toBeCloseTo(volume, 6);
       expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
-      shape.bbox!.forEach((b, k) =>
-        expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6),
-      );
+      shape.bbox!.forEach((b, k) => expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6));
     }
-    for (const name of [
-      'Sketch',
-      'Sketch001',
-      'Sketch002',
-      'Sketch003',
-      'Sketch004',
-      'Sketch005',
-    ]) {
+    for (const name of ['Sketch', 'Sketch001', 'Sketch002', 'Sketch003', 'Sketch004', 'Sketch005']) {
       expect(result.objects[name], name).toMatchObject({ null: false, valid: true, solve: 0 });
     }
   }, 180_000);
@@ -647,9 +621,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
       expect(shape.volume, name).toBeCloseTo(volume, 6);
       expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
-      shape.bbox!.forEach((b, k) =>
-        expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6),
-      );
+      shape.bbox!.forEach((b, k) => expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6));
     }
   }, 180_000);
 });

@@ -45,9 +45,7 @@ export function loopArea(loop: ProfileLoop): number {
 export function normalizeLoop(loop: ProfileLoop): ProfileLoop {
   if (loop.kind === 'circle') return loop;
   if (loop.kind === 'polygon') return { kind: 'polygon', points: counterClockwise(loop.points) };
-  return pathSignedArea(loop.segments) < 0
-    ? { kind: 'path', segments: reversePath(loop.segments) }
-    : loop;
+  return pathSignedArea(loop.segments) < 0 ? { kind: 'path', segments: reversePath(loop.segments) } : loop;
 }
 
 /** Whether `inner` lies strictly inside `outer` (no shared points). */

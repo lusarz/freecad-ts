@@ -92,9 +92,7 @@ export class TShapeTable {
     return this.records.map((record, index) =>
       record((position) => {
         if (!Number.isInteger(position) || position < 1 || position > index) {
-          throw new RangeError(
-            `TShape ${index + 1} references position ${position}, which is not written before it`,
-          );
+          throw new RangeError(`TShape ${index + 1} references position ${position}, which is not written before it`);
         }
         return this.ref(position);
       }),

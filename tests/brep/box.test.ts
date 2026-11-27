@@ -37,9 +37,7 @@ describe('buildBoxBrep', () => {
 
   it('produces geometry whose vertex coordinates span exactly [0,L]x[0,W]x[0,H] before placement', () => {
     const brep = buildBoxBrep(12, 7, 5);
-    const coordinateLines = brep
-      .split('\n')
-      .filter((line) => /^-?\d+\.\d+ -?\d+\.\d+ -?\d+\.\d+$/.test(line.trim()));
+    const coordinateLines = brep.split('\n').filter((line) => /^-?\d+\.\d+ -?\d+\.\d+ -?\d+\.\d+$/.test(line.trim()));
 
     expect(coordinateLines).toHaveLength(8); // 8 vertices
 

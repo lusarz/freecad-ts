@@ -153,9 +153,7 @@ describe('Body.pocket (pad, then pockets on the same Body)', () => {
     const bodyXml = objectXml(xml, body.name);
     expect(propertyXml(bodyXml, 'Tip')).toContain(`<Link value="${hole}"/>`);
     expect(propertyXml(bodyXml, 'Group')).toMatch(
-      new RegExp(
-        ['Sketch', pad, top.name, recess, through.name, hole].map((n) => `"${n}"`).join('[^]*'),
-      ),
+      new RegExp(['Sketch', pad, top.name, recess, through.name, hole].map((n) => `"${n}"`).join('[^]*')),
     );
 
     expect(propertyXml(objectXml(xml, recess), 'BaseFeature')).toContain(`<Link value="${pad}"/>`);
@@ -172,9 +170,7 @@ describe('Body.pocket (pad, then pockets on the same Body)', () => {
       [recess, false],
       [hole, true],
     ] as const) {
-      expect(propertyXml(objectXml(xml, name), 'Visibility'), name).toContain(
-        `<Bool value="${visible}"/>`,
-      );
+      expect(propertyXml(objectXml(xml, name), 'Visibility'), name).toContain(`<Bool value="${visible}"/>`);
     }
   });
 
@@ -221,20 +217,14 @@ describe('Body.pocket (pad, then pockets on the same Body)', () => {
     expect(() => body.pocket(pocketWith('XZ_Plane', 0, 2, 4), { length: 1 })).toThrow(
       /same plane as the Body's first pad \(XY_Plane\)/,
     );
-    expect(() => body.pocket(pocketWith('XY_Plane', 3, 2, 4), { length: 1 })).toThrow(
-      /enclosed void/,
-    );
-    expect(() => body.pocket(pocketWith('XY_Plane', 5, 0, 4), { length: 1 })).toThrow(
-      /strictly inside/,
-    );
+    expect(() => body.pocket(pocketWith('XY_Plane', 3, 2, 4), { length: 1 })).toThrow(/enclosed void/);
+    expect(() => body.pocket(pocketWith('XY_Plane', 5, 0, 4), { length: 1 })).toThrow(/strictly inside/);
     const ok = pocketWith('XY_Plane', 5, 2, 4);
     expect(() => body.pocket(ok, {})).toThrow(/exactly one of/);
     expect(() => body.pocket(ok, { length: 1, throughAll: true })).toThrow(/exactly one of/);
     expect(() => body.pocket(ok, { length: 0 })).toThrow(/must be positive/);
     body.pocket(ok, { length: 1 });
-    expect(() => body.pocket(pocketWith('XY_Plane', 5, 4, 4), { length: 1 })).toThrow(
-      /overlap or touch/,
-    );
+    expect(() => body.pocket(pocketWith('XY_Plane', 5, 4, 4), { length: 1 })).toThrow(/overlap or touch/);
 
     const other = doc.addBody().newSketch('XY_Plane', { offset: 5 });
     other.addRectangle(12, 2, 2, 2);
@@ -264,9 +254,7 @@ describe('Sketch.addCircle (round holes, round pads)', () => {
     );
     const sketchShape = files.get(`${sketch.name}.Shape.brp`)!;
     expect(sketchShape).toMatch(/\nCurves 5\n/);
-    expect(sketchShape).toMatch(
-      /\n2 5\.0+ 5\.0+ 0\.0+ 0\.0+ 0\.0+ 1\.0+ 1\.0+ 0\.0+ 0\.0+ 0\.0+ 1\.0+ 0\.0+ 2\.0+\n/,
-    );
+    expect(sketchShape).toMatch(/\n2 5\.0+ 5\.0+ 0\.0+ 0\.0+ 0\.0+ 1\.0+ 1\.0+ 0\.0+ 0\.0+ 0\.0+ 1\.0+ 0\.0+ 2\.0+\n/);
     // The pad: 4 outer walls + 1 cylinder + top + bottom; the round hole's wall is a cylinder.
     const padShape = files.get(`${pad}.Shape.brp`)!;
     expect(padShape).toContain('Surfaces 7');
@@ -319,10 +307,7 @@ describe('nested pockets', () => {
       seat.addCircle({ x: 8, y: 10 }, 5);
       const axle = body.newSketch('XY_Plane', { offset: 8 });
       axle.addCircle({ x: 8, y: 10 }, 1.5);
-      const steps = [
-        () => body.pocket(seat, { length: 4 }),
-        () => body.pocket(axle, { throughAll: true }),
-      ];
+      const steps = [() => body.pocket(seat, { length: 4 }), () => body.pocket(axle, { throughAll: true })];
       for (const step of seatFirst ? steps : steps.reverse()) expect(step).not.toThrow();
     }
 

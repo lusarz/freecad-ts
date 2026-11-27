@@ -1,13 +1,4 @@
-import {
-  add,
-  cross,
-  dot,
-  length,
-  normalize,
-  scale,
-  subtract,
-  type Vector3,
-} from '../math/vector3.js';
+import { add, cross, dot, length, normalize, scale, subtract, type Vector3 } from '../math/vector3.js';
 import { real15, real17, TShapeTable } from './format.js';
 
 /**
@@ -184,14 +175,7 @@ export function buildSolidBrep(
             : builder.rulingPcurve(start, dir, len, surface, uRange[f]!, `Edge ${e}`),
         ];
       });
-      return builder.addLineEdge(
-        start,
-        dir,
-        len,
-        vertexId(edge.start),
-        vertexId(edge.end),
-        pcurves,
-      );
+      return builder.addLineEdge(start, dir, len, vertexId(edge.start), vertexId(edge.end), pcurves);
     }
     const axis = normalize(edge.axis);
     const xDir = normalize(edge.xDir);
@@ -199,9 +183,7 @@ export function buildSolidBrep(
     const at = (t: number): Vector3 =>
       add(edge.center, scale(add(scale(xDir, Math.cos(t)), scale(yDir, Math.sin(t))), edge.radius));
     const [first, last, startVertex, endVertex] =
-      edge.kind === 'arc'
-        ? [edge.from, edge.to, edge.start, edge.end]
-        : [0, TWO_PI, edge.vertex, edge.vertex];
+      edge.kind === 'arc' ? [edge.from, edge.to, edge.start, edge.end] : [0, TWO_PI, edge.vertex, edge.vertex];
     if (edge.kind === 'arc' && !(edge.to - edge.from > 0 && edge.to - edge.from < TWO_PI)) {
       throw new RangeError(`Edge ${e}: an arc needs 0 < to - from < 2pi`);
     }
@@ -221,15 +203,7 @@ export function buildSolidBrep(
         return []; // OCCT computes pcurves on planes; real FreeCAD doesn't store these either
       }
       return [
-        builder.circleOnCylinderPcurve(
-          edge.center,
-          xDir,
-          yDir,
-          edge.radius,
-          [first, last],
-          surface,
-          `Edge ${e}`,
-        ),
+        builder.circleOnCylinderPcurve(edge.center, xDir, yDir, edge.radius, [first, last], surface, `Edge ${e}`),
       ];
     });
     return builder.addCircleEdge(
@@ -314,9 +288,7 @@ class SolidBrepBuilder {
     }
     if (!(surface.radius > 0)) throw new RangeError('A cylinder needs a positive radius');
     const yDir = surface.normalTowardAxis ? cross(xDir, axis) : cross(axis, xDir);
-    this.surfaces.push(
-      `2 ${p3(surface.origin)} ${p3(axis)} ${p3(xDir)} ${p3(yDir)} ${real15(surface.radius)}`,
-    );
+    this.surfaces.push(`2 ${p3(surface.origin)} ${p3(axis)} ${p3(xDir)} ${p3(yDir)} ${real15(surface.radius)}`);
     return {
       kind: 'cylinder',
       index: this.surfaces.length,
@@ -340,24 +312,13 @@ class SolidBrepBuilder {
   /** A line's pcurve on a plane: its projection onto the plane's (u, v) basis. */
   planeLinePcurve(point: Vector3, dir: Vector3, len: number, plane: PlaneRef): string {
     const rel = subtract(point, plane.origin);
-    const c = this.curve2d(
-      dot(rel, plane.uDir),
-      dot(rel, plane.vDir),
-      dot(dir, plane.uDir),
-      dot(dir, plane.vDir),
-    );
+    const c = this.curve2d(dot(rel, plane.uDir), dot(rel, plane.vDir), dot(dir, plane.uDir), dot(dir, plane.vDir));
     return `2  ${c} ${plane.index} 0 ${real15(0)} ${real15(len)}`;
   }
 
   /** A seam's two pcurves (u = 2pi for its forward use, u = 0 for its reversed use, when it runs
    * towards +v; swapped when it runs towards -v). */
-  seamPcurves(
-    point: Vector3,
-    dir: Vector3,
-    len: number,
-    cylinder: CylinderRef,
-    what: string,
-  ): string {
+  seamPcurves(point: Vector3, dir: Vector3, len: number, cylinder: CylinderRef, what: string): string {
     const along = dot(dir, cylinder.axis);
     if (Math.abs(Math.abs(along) - 1) > TOLERANCE) {
       throw new RangeError(`${what} lies on a cylinder but isn't parallel to its axis`);
@@ -392,9 +353,7 @@ class SolidBrepBuilder {
       length(subtract(xDir, cylinder.xDir)) > TOLERANCE ||
       length(subtract(yDir, cylinder.yDir)) > TOLERANCE
     ) {
-      throw new RangeError(
-        `${what}: circle doesn't match its cylinder (same axis, radius, x and y directions needed)`,
-      );
+      throw new RangeError(`${what}: circle doesn't match its cylinder (same axis, radius, x and y directions needed)`);
     }
     const c = this.curve2d(0, v, 1, 0);
     return `2  ${c} ${cylinder.index} 0 ${real15(range[0])} ${real15(range[1])}`;
@@ -468,16 +427,13 @@ class SolidBrepBuilder {
       (ref) =>
         `Ed\n ${real15(TOLERANCE)} 1 1 0\n1  ${curve} 0 ${real15(range[0])} ${real15(range[1])}\n` +
         `${pcurves.map((p) => `${p}\n`).join('')}0\n\n${closed ? '0101100' : '0101000'}\n` +
-        (closed
-          ? `+${ref(startVertex)} 0 -${ref(endVertex)} 0 *`
-          : `-${ref(endVertex)} 0 +${ref(startVertex)} 0 *`),
+        (closed ? `+${ref(startVertex)} 0 -${ref(endVertex)} 0 *` : `-${ref(endVertex)} 0 +${ref(startVertex)} 0 *`),
     );
   }
 
   addWire(edges: readonly { edge: number; forward: boolean }[]): number {
     return this.tshapes.add(
-      (ref) =>
-        `Wi\n\n0101100\n${edges.map((e) => `${e.forward ? '+' : '-'}${ref(e.edge)} 0`).join(' ')} *`,
+      (ref) => `Wi\n\n0101100\n${edges.map((e) => `${e.forward ? '+' : '-'}${ref(e.edge)} 0`).join(' ')} *`,
     );
   }
 
@@ -490,9 +446,7 @@ class SolidBrepBuilder {
   }
 
   addShell(faces: readonly number[]): number {
-    return this.tshapes.add(
-      (ref) => `Sh\n\n0101100\n${faces.map((f) => `+${ref(f)} 0`).join(' ')} *`,
-    );
+    return this.tshapes.add((ref) => `Sh\n\n0101100\n${faces.map((f) => `+${ref(f)} 0`).join(' ')} *`);
   }
 
   addSolid(shell: number): number {

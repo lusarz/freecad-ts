@@ -107,9 +107,7 @@ export class Sketch implements ObjectBuilder {
     }
     const sweep = Math.abs(endDegrees - startDegrees);
     if (!(sweep > 0 && sweep < 360) || !Number.isFinite(startDegrees)) {
-      throw new RangeError(
-        `An arc must turn by more than 0 and less than 360 degrees (got ${sweep})`,
-      );
+      throw new RangeError(`An arc must turn by more than 0 and less than 360 degrees (got ${sweep})`);
     }
     const toRadians = (d: number): number => (d * Math.PI) / 180;
     this.geometry.push({
@@ -389,8 +387,7 @@ export class Body implements ObjectBuilder {
     const norm = Math.hypot(q.x, q.y, q.z, q.w);
     if (Math.abs(norm - 1) > 1e-9) {
       throw new RangeError(
-        `Body placement rotation must be a unit quaternion (|q| = ${norm}); build it with ` +
-          'rotationFromAxisAngle()',
+        `Body placement rotation must be a unit quaternion (|q| = ${norm}); build it with ` + 'rotationFromAxisAngle()',
       );
     }
     for (const v of [placement.position.x, placement.position.y, placement.position.z]) {
@@ -443,19 +440,14 @@ export class Body implements ObjectBuilder {
     }
 
     const loops = sketch.getLoops();
-    const outerIndex = loops.reduce(
-      (best, loop, i) => (loopArea(loop) > loopArea(loops[best]!) ? i : best),
-      0,
-    );
+    const outerIndex = loops.reduce((best, loop, i) => (loopArea(loop) > loopArea(loops[best]!) ? i : best), 0);
     const solid = {
       plane: sketch.plane,
       frame: STANDARD_PLANE_PLACEMENTS[sketch.plane],
       outer: loops[outerIndex]!,
       bottom: sketch.offset,
       top: sketch.offset + options.length,
-      steps: loops
-        .filter((_, i) => i !== outerIndex)
-        .map((loop) => ({ loop, from: -Infinity, to: Infinity })),
+      steps: loops.filter((_, i) => i !== outerIndex).map((loop) => ({ loop, from: -Infinity, to: Infinity })),
     };
     const brep = this.buildSolid(solid, `Can't pad sketch "${sketch.name}"`);
     const name = this.addPadFeature(sketch, options, brep, '');
@@ -566,12 +558,7 @@ export class Body implements ObjectBuilder {
 
   /** Registers a feature object (its Shape is the Body's solid after it) and makes it the Tip.
    * Only the Tip is visible, as in FreeCAD, so Visibility is decided at render time. */
-  private addFeature(
-    name: string,
-    type: string,
-    brep: string,
-    properties: readonly PropertyField[],
-  ): void {
+  private addFeature(name: string, type: string, brep: string, properties: readonly PropertyField[]): void {
     const shapeFilename = `${name}.Shape.brp`;
     this.context.registerObject({
       name,

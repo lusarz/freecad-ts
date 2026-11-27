@@ -1,6 +1,6 @@
 {
   "name": "@lusarz/freecad-ts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TypeScript library for writing .FCStd files compatible with FreeCAD",
   "type": "module",
   "license": "MIT",

@@ -86,7 +86,7 @@ describe('FreeCADDocument + Body/Sketch/Pad (sketch-then-pad workflow)', () => {
 
     const sketch2 = body.newSketch('XY_Plane');
     sketch2.addRectangle(0, 0, 10, 10);
-    expect(() => body.pad(sketch2, { length: 5 })).toThrow(/strictly inside the solid's outline/);
+    expect(() => body.pad(sketch2, { length: 5 })).toThrow(/adds nothing/);
   });
 
   it('throws when padding a sketch that is not a closed loop', () => {
@@ -214,17 +214,24 @@ describe('Body.pocket (pad, then pockets on the same Body)', () => {
       sketch.addRectangle(x, 2, w, 4);
       return sketch;
     };
-    expect(() => body.pocket(pocketWith('XZ_Plane', 0, 2, 4), { length: 1 })).toThrow(
-      /same plane as the Body's first pad \(XY_Plane\)/,
-    );
     expect(() => body.pocket(pocketWith('XY_Plane', 3, 2, 4), { length: 1 })).toThrow(/enclosed void/);
-    expect(() => body.pocket(pocketWith('XY_Plane', 5, 0, 4), { length: 1 })).toThrow(/strictly inside/);
+    // Sideways (XZ: y = -offset, cutting towards +y): buried inside, or slicing the plate in two.
+    const buried = body.newSketch('XZ_Plane', { offset: -3 });
+    buried.addRectangle(2, 1, 1, 2);
+    expect(() => body.pocket(buried, { length: 4 })).toThrow(/enclosed void/);
+    const slice = body.newSketch('XZ_Plane', { offset: 1 });
+    slice.addRectangle(8, -1, 2, 7);
+    expect(() => body.pocket(slice, { throughAll: true })).toThrow(/separate pieces/);
+    const crossing = body.newSketch('XY_Plane', { offset: 5 });
+    crossing.addRectangle(2, 2, 4, 4).addRectangle(4, 4, 4, 4);
+    expect(() => body.pocket(crossing, { length: 1 })).toThrow(/loops 0 and 1 touch or cross/);
     const ok = pocketWith('XY_Plane', 5, 2, 4);
     expect(() => body.pocket(ok, {})).toThrow(/exactly one of/);
     expect(() => body.pocket(ok, { length: 1, throughAll: true })).toThrow(/exactly one of/);
     expect(() => body.pocket(ok, { length: 0 })).toThrow(/must be positive/);
     body.pocket(ok, { length: 1 });
-    expect(() => body.pocket(pocketWith('XY_Plane', 5, 4, 4), { length: 1 })).toThrow(/overlap or touch/);
+    // The same pocket again changes nothing.
+    expect(() => body.pocket(pocketWith('XY_Plane', 5, 2, 4), { length: 1 })).toThrow(/misses the solid/);
 
     const other = doc.addBody().newSketch('XY_Plane', { offset: 5 });
     other.addRectangle(12, 2, 2, 2);
@@ -281,7 +288,7 @@ describe('Sketch.addCircle (round holes, round pads)', () => {
     expect(() => sketch.addCircle({ x: 0, y: 0 }, -1)).toThrow(/must be positive/);
   });
 
-  it('rejects round pockets that touch the outline or another cut', () => {
+  it('rejects round pockets tangent to the outline or to each other', () => {
     const doc = new FreeCADDocument();
     const body = doc.addBody();
     const base = body.newSketch('XY_Plane');
@@ -289,10 +296,16 @@ describe('Sketch.addCircle (round holes, round pads)', () => {
     body.pad(base, { length: 5 });
     const tangent = body.newSketch('XY_Plane', { offset: 5 });
     tangent.addCircle({ x: 3, y: 5 }, 3);
-    expect(() => body.pocket(tangent, { length: 1 })).toThrow(/strictly inside/);
+    expect(() => body.pocket(tangent, { length: 1 })).toThrow(/tangentially/);
     const two = body.newSketch('XY_Plane', { offset: 5 });
     two.addCircle({ x: 6, y: 5 }, 2).addCircle({ x: 10, y: 5 }, 2);
-    expect(() => body.pocket(two, { length: 1 })).toThrow(/overlap or touch/);
+    expect(() => body.pocket(two, { length: 1 })).toThrow(/touch or cross/);
+    const one = body.newSketch('XY_Plane', { offset: 5 });
+    one.addCircle({ x: 6, y: 5 }, 2);
+    body.pocket(one, { length: 1 });
+    const other = body.newSketch('XY_Plane', { offset: 5 });
+    other.addCircle({ x: 10, y: 5 }, 2);
+    expect(() => body.pocket(other, { length: 1 })).toThrow(/tangentially/);
   });
 });
 
@@ -381,7 +394,7 @@ describe('Body placement', () => {
 });
 
 describe('later pads (bosses)', () => {
-  it('chains Pad -> Pad -> Pocket with BaseFeature links, and rejects ring sketches', () => {
+  it('chains Pad -> Pad -> Pocket with BaseFeature links; ring sketches and bosses on other planes', () => {
     const doc = new FreeCADDocument();
     const body = doc.addBody();
     const base = body.newSketch('XY_Plane');
@@ -402,10 +415,11 @@ describe('later pads (bosses)', () => {
 
     const ring = body.newSketch('XY_Plane', { offset: 3 });
     ring.addCircle({ x: 22, y: 10 }, 4).addCircle({ x: 22, y: 10 }, 2);
-    expect(() => body.pad(ring, { length: 2 })).toThrow(/FreeCAD would make a ring/);
+    expect(() => body.pad(ring, { length: 2 })).not.toThrow();
+    // XZ: a peg sticking out of the front face (y = 0) towards -y.
     const elsewhere = body.newSketch('XZ_Plane');
-    elsewhere.addCircle({ x: 5, y: 1 }, 1);
-    expect(() => body.pad(elsewhere, { length: 2 })).toThrow(/same plane as the Body's first pad/);
+    elsewhere.addCircle({ x: 5, y: 1.5 }, 1);
+    expect(() => body.pad(elsewhere, { length: 2 })).not.toThrow();
     const floating = body.newSketch('XY_Plane', { offset: 10 });
     floating.addCircle({ x: 22, y: 10 }, 2);
     expect(() => body.pad(floating, { length: 2 })).toThrow(/float off the solid/);

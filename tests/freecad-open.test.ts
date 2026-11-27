@@ -37,6 +37,7 @@ def info(o):
             "bbox": None if s.isNull() else [s.BoundBox.XMin, s.BoundBox.YMin, s.BoundBox.ZMin,
                                              s.BoundBox.XMax, s.BoundBox.YMax, s.BoundBox.ZMax]}
 loaded = {o.Name: dict(info(o), typeId=o.TypeId) for o in doc.Objects if hasattr(o, "Shape")}
+stored = {o.Name: o.Shape.copy() for o in doc.Objects if hasattr(o, "Shape")}
 # Before recompute: "Touched" here is what makes the GUI ask to recompute on open
 touched = [o.Name for o in doc.Objects if "Touched" in o.State]
 # Nothing is Touched in a good file, so recompute() alone would rebuild nothing: force it
@@ -48,6 +49,10 @@ failed = {o.Name: o.State for o in doc.Objects if o.State != ["Up-to-date"]}
 for o in doc.Objects:
     if o.Name in loaded:
         loaded[o.Name]["recomputed"] = info(o)
+        a, b = stored[o.Name], o.Shape
+        if a.Solids and b.Solids:
+            # Stored vs rebuilt solid: volume of their symmetric difference (0 when identical)
+            loaded[o.Name]["recomputed"]["difference"] = a.cut(b).Volume + b.cut(a).Volume
     if o.TypeId == "Sketcher::SketchObject":
         # solve(): 0 = solved; negative = conflicting/redundant/failed (FreeCAD only prints those)
         loaded[o.Name]["solve"] = o.solve()
@@ -56,6 +61,7 @@ print("RESULT " + json.dumps({"count": len(doc.Objects), "touched": touched, "re
 `;
 
 interface ShapeInfo {
+  difference?: number;
   null: boolean;
   valid: boolean;
   volume: number;
@@ -622,6 +628,196 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape.volume, name).toBeCloseTo(volume, 6);
       expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
       shape.bbox!.forEach((b, k) => expect(shape.recomputed.bbox![k], `${name} bbox[${k}]`).toBeCloseTo(b, 6));
+    }
+  }, 180_000);
+
+  it('loads features on other planes and cuts through the outline that FreeCAD rebuilds the same', async () => {
+    const doc = new FreeCADDocument({ label: 'Cross-plane test' });
+    const PI = Math.PI;
+    const expected: [string, number][] = [];
+
+    // rc-car front axle block merged into the chassis plate: a 36 x 17 x 17 boss under a 3 mm
+    // XY plate, a d10.1 x 4 bearing seat into each end face along X and a d6 hole between them.
+    const plate = doc.addBody();
+    const plateBase = plate.newSketch('XY_Plane');
+    plateBase.addRectangle(-30, -20, 60, 40);
+    expected.push([plate.pad(plateBase, { length: 3 }), 7200]);
+    const block = plate.newSketch('XY_Plane', { offset: -17 });
+    block.addRectangle(-18, -8.5, 36, 17);
+    expected.push([plate.pad(block, { length: 17 }), 7200 + 36 * 17 * 17]);
+    const seat = 5.05 * 5.05 * PI * 4;
+    const seatA = plate.newSketch('YZ_Plane', { offset: 18 });
+    seatA.addCircle({ x: 0, y: -8.5 }, 5.05);
+    expected.push([plate.pocket(seatA, { length: 4 }), expected.at(-1)![1] - seat]);
+    const seatB = plate.newSketch('YZ_Plane', { offset: -14 });
+    seatB.addCircle({ x: 0, y: -8.5 }, 5.05);
+    expected.push([plate.pocket(seatB, { length: 4 }), expected.at(-1)![1] - seat]);
+    const axle = plate.newSketch('YZ_Plane', { offset: 14 });
+    axle.addCircle({ x: 0, y: -8.5 }, 3);
+    expected.push([plate.pocket(axle, { length: 28 }), expected.at(-1)![1] - 9 * PI * 28]);
+
+    // Motor cradle: a boss under a plate with a channel along X open at the bottom (snap lips:
+    // 12 wide inside, 10 at the opening) and a d3.2 shaft hole through both end walls.
+    const cradle = doc.addBody();
+    const cradleBase = cradle.newSketch('XY_Plane');
+    cradleBase.addRectangle(-30, -15, 60, 30);
+    expected.push([cradle.pad(cradleBase, { length: 3 }), 5400]);
+    const cradleBoss = cradle.newSketch('XY_Plane', { offset: -14 });
+    cradleBoss.addRectangle(-25, -9, 50, 18);
+    expected.push([cradle.pad(cradleBoss, { length: 14 }), 5400 + 50 * 18 * 14]);
+    const channel = cradle.newSketch('YZ_Plane', { offset: 22 });
+    const lips = [
+      [-5, -15],
+      [5, -15],
+      [5, -12],
+      [6, -12],
+      [6, -2],
+      [-6, -2],
+      [-6, -12],
+      [-5, -12],
+    ] as const;
+    lips.forEach(([y, z], i) => {
+      const [ny, nz] = lips[(i + 1) % lips.length]!;
+      channel.addLine({ x: y, y: z }, { x: ny, y: nz });
+    });
+    expected.push([cradle.pocket(channel, { length: 44 }), expected.at(-1)![1] - 140 * 44]);
+    const shaft = cradle.newSketch('YZ_Plane', { offset: 25 });
+    shaft.addCircle({ x: 0, y: -7 }, 1.6);
+    expected.push([cradle.pocket(shaft, { throughAll: true }), expected.at(-1)![1] - 2 * 2.56 * PI * 3]);
+
+    // One-piece steering knuckle: a 3 mm arm with a vertical M3 pivot hole, a 17 x 17 x 10 housing
+    // on it and the axle bore along X (seats reaching down into the arm, d6 hole between).
+    const knuckle = doc.addBody();
+    const arm = knuckle.newSketch('XY_Plane');
+    arm.addRectangle(-8.5, -8.5, 17, 35);
+    expected.push([knuckle.pad(arm, { length: 3 }), 17 * 35 * 3]);
+    const pivot = knuckle.newSketch('XY_Plane', { offset: 3 });
+    pivot.addCircle({ x: 0, y: 20 }, 1.6);
+    expected.push([knuckle.pocket(pivot, { throughAll: true }), expected.at(-1)![1] - 2.56 * PI * 3]);
+    const housing = knuckle.newSketch('XY_Plane', { offset: 3 });
+    housing.addRectangle(-8.5, -8.5, 17, 17);
+    expected.push([knuckle.pad(housing, { length: 10 }), expected.at(-1)![1] + 17 * 17 * 10]);
+    const kSeatA = knuckle.newSketch('YZ_Plane', { offset: 8.5 });
+    kSeatA.addCircle({ x: 0, y: 7 }, 5.05);
+    expected.push([knuckle.pocket(kSeatA, { length: 4 }), expected.at(-1)![1] - seat]);
+    const kSeatB = knuckle.newSketch('YZ_Plane', { offset: -4.5 });
+    kSeatB.addCircle({ x: 0, y: 7 }, 5.05);
+    expected.push([knuckle.pocket(kSeatB, { length: 4 }), expected.at(-1)![1] - seat]);
+    const kAxle = knuckle.newSketch('YZ_Plane', { offset: 4.5 });
+    kAxle.addCircle({ x: 0, y: 7 }, 3);
+    expected.push([knuckle.pocket(kAxle, { length: 9 }), expected.at(-1)![1] - 9 * PI * 9]);
+
+    // Battery tray: walls from a pocket, a snap notch cut sideways (XZ) through a wall from its top
+    // edge, a lip (YZ pad) on the inside of the wall, and a wire notch (XY) through the outline.
+    const tray = doc.addBody();
+    const trayBase = tray.newSketch('XY_Plane');
+    trayBase.addRectangle(0, 0, 70, 30);
+    expected.push([tray.pad(trayBase, { length: 15 }), 31500]);
+    const cavity = tray.newSketch('XY_Plane', { offset: 15 });
+    cavity.addRectangle(2, 2, 66, 26);
+    expected.push([tray.pocket(cavity, { length: 13 }), 31500 - 66 * 26 * 13]);
+    const snap = tray.newSketch('XZ_Plane', { offset: 1 }); // at y = -1, cutting towards +y
+    snap.addRectangle(30, 10, 10, 6);
+    expected.push([tray.pocket(snap, { length: 4 }), expected.at(-1)![1] - 10 * 2 * 5]);
+    const lip = tray.newSketch('YZ_Plane', { offset: 10 });
+    lip.addRectangle(2, 12, 1, 1);
+    expected.push([tray.pad(lip, { length: 15 }), expected.at(-1)![1] + 15]);
+    const wires = tray.newSketch('XY_Plane', { offset: 15 });
+    wires.addRectangle(60, -1, 6, 4);
+    expected.push([tray.pocket(wires, { length: 8 }), expected.at(-1)![1] - 6 * 2 * 8]);
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.difference, `${name} stored vs rebuilt`).toBeLessThan(1e-6);
+    }
+  }, 180_000);
+
+  it('loads notches, overlapping cuts, overhangs, windows and sideways cuts that FreeCAD rebuilds the same', async () => {
+    const doc = new FreeCADDocument({ label: 'Through-outline test' });
+    const PI = Math.PI;
+    const segment = (r: number, d: number) => r * r * Math.acos(d / r) - d * Math.sqrt(r * r - d * d);
+    const strip = (r: number, a: number) => a * Math.sqrt(r * r - a * a) + r * r * Math.asin(a / r);
+    const expected: [string, number][] = [];
+
+    // XY plate: a square notch, an open-ended slot, a round pocket over a corner, two overlapping
+    // round pockets, an overhanging boss and a tube boss (nested loops in one sketch).
+    const plate = doc.addBody();
+    const base = plate.newSketch('XY_Plane');
+    base.addRectangle(0, 0, 40, 20);
+    expected.push([plate.pad(base, { length: 5 }), 4000]);
+    const notch = plate.newSketch('XY_Plane', { offset: 5 });
+    notch.addRectangle(-5, 8, 10, 4);
+    expected.push([plate.pocket(notch, { throughAll: true }), expected.at(-1)![1] - 100]);
+    const slot = plate.newSketch('XY_Plane', { offset: 5 });
+    slot.addSlot({ x: 35, y: 10 }, { x: 45, y: 10 }, 3);
+    expected.push([plate.pocket(slot, { throughAll: true }), expected.at(-1)![1] - (30 + 4.5 * PI) * 5]);
+    const corner = plate.newSketch('XY_Plane', { offset: 5 });
+    corner.addCircle({ x: 40, y: 20 }, 4);
+    expected.push([plate.pocket(corner, { length: 2 }), expected.at(-1)![1] - 8 * PI]);
+    const first = plate.newSketch('XY_Plane', { offset: 5 });
+    first.addCircle({ x: 15, y: 6 }, 3);
+    expected.push([plate.pocket(first, { length: 2 }), expected.at(-1)![1] - 18 * PI]);
+    const second = plate.newSketch('XY_Plane', { offset: 5 });
+    second.addCircle({ x: 19, y: 6 }, 3);
+    expected.push([plate.pocket(second, { length: 3 }), expected.at(-1)![1] - 27 * PI + 2 * segment(3, 2) * 2]);
+    const overhang = plate.newSketch('XY_Plane', { offset: 5 });
+    overhang.addRectangle(30, -6, 6, 10);
+    expected.push([plate.pad(overhang, { length: 3 }), expected.at(-1)![1] + 180]);
+    const tube = plate.newSketch('XY_Plane', { offset: 5 });
+    tube.addCircle({ x: 25, y: 14 }, 4).addCircle({ x: 25, y: 14 }, 2);
+    expected.push([plate.pad(tube, { length: 4 }), expected.at(-1)![1] + 48 * PI]);
+
+    // A tube with a window through both walls (XZ, through all).
+    const pipe = doc.addBody();
+    const pipeBase = pipe.newSketch('XY_Plane');
+    pipeBase.addCircle({ x: 0, y: 0 }, 10).addCircle({ x: 0, y: 0 }, 8);
+    expected.push([pipe.pad(pipeBase, { length: 20 }), 36 * PI * 20]);
+    const window = pipe.newSketch('XZ_Plane', { offset: 20 });
+    window.addRectangle(-3, 8, 6, 4);
+    expected.push([pipe.pocket(window, { throughAll: true }), expected.at(-1)![1] - 8 * (strip(10, 3) - strip(8, 3))]);
+
+    // A rounded plate with a groove cut sideways through its rounded corners.
+    const rounded = doc.addBody();
+    const roundedBase = rounded.newSketch('XY_Plane');
+    roundedBase.addRoundedRectangle(0, 0, 40, 20, 5);
+    expected.push([rounded.pad(roundedBase, { length: 10 }), (800 - 25 * (4 - PI)) * 10]);
+    const groove = rounded.newSketch('XZ_Plane', { offset: 1 });
+    groove.addRectangle(-2, 4, 8, 2);
+    expected.push([rounded.pocket(groove, { throughAll: true }), expected.at(-1)![1] - 2 * (70 + 12.5 * PI)]);
+
+    // Wheel hub: a D bore, a flat milled on the flange and an M2 set screw hole from the flat onto
+    // the D's flat (along X: a set screw into the round part would need a kernel).
+    const hub = doc.addBody();
+    const hubBase = hub.newSketch('XY_Plane');
+    hubBase.addCircle({ x: 0, y: 0 }, 5);
+    expected.push([hub.pad(hubBase, { length: 9 }), 225 * PI]);
+    const d = hub.newSketch('XY_Plane', { offset: 9 });
+    const a0 = (Math.acos(1 / 1.5) * 180) / PI;
+    const h = Math.sqrt(1.5 ** 2 - 1);
+    d.addLine({ x: 1, y: -h }, { x: 1, y: h }).addArc({ x: 0, y: 0 }, 1.5, a0, 360 - a0);
+    expected.push([hub.pocket(d, { throughAll: true }), expected.at(-1)![1] - (2.25 * PI - segment(1.5, 1)) * 9]);
+    const flat = hub.newSketch('XY_Plane', { offset: 9 });
+    flat.addRectangle(4, -4, 3, 8);
+    expected.push([hub.pocket(flat, { length: 9 }), expected.at(-1)![1] - segment(5, 4) * 9]);
+    const screw = hub.newSketch('YZ_Plane', { offset: 4 });
+    screw.addCircle({ x: 0, y: 4.5 }, 0.8);
+    expected.push([hub.pocket(screw, { length: 3 }), expected.at(-1)![1] - 0.64 * PI * 3]);
+
+    const result = await openInFreecad(doc);
+    expect(result.touched).toEqual([]);
+    expect(result.failed).toEqual({});
+    for (const [name, volume] of expected) {
+      const shape = result.objects[name]!;
+      expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+      expect(shape.volume, name).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.volume, `${name} recomputed`).toBeCloseTo(volume, 6);
+      expect(shape.recomputed.difference, `${name} stored vs rebuilt`).toBeLessThan(1e-6);
     }
   }, 180_000);
 });

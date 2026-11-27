@@ -31,7 +31,7 @@ describe('FreeCADDocument', () => {
     const xml = files.get('Document.xml')!;
     expect(xml).toContain('<Document SchemaVersion="4"');
     expect(xml).toContain(`<Object type="Part::Box" name="${name}" id="1" revision="0" />`);
-    expect(xml).toContain(`<Part ElementMap="" file="${name}.Shape.brp"/>`);
+    expect(xml).toContain(`<Part ElementMap="15.70200.5" file="${name}.Shape.brp"/>`);
     expect(xml).toContain('<Float value="10.0000000000000000"/>'); // Length
     expect(xml).toContain('<Float value="20.0000000000000000"/>'); // Width
     expect(xml).toContain('<Float value="30.0000000000000000"/>'); // Height

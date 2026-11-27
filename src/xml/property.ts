@@ -12,6 +12,18 @@ import { escapeXmlAttribute } from './escape.js';
  * this union as more FreeCAD object types are supported; don't guess a new variant's XML shape —
  * look it up there (or in a real sample file) first.
  */
+/**
+ * The `ElementMap` version attribute on every shape's `<Part .../>` element — copied from a file
+ * FreeCAD 1.1.4 saved itself (it writes this exact value on a `Part::Box` with an empty
+ * `<ElementMap/>`, the same shape this library writes). On load, FreeCAD marks any shape object
+ * whose version it considers outdated as `Touched`, and the GUI then asks "Some documents require
+ * recomputation for migration purposes [...] Recompute now?". FreeCAD 1.1.4 only compares the part
+ * after the last `.` (it must be `5`; `15.70200.4`, `4` or an empty string are all outdated —
+ * tested by patching generated files). An older FreeCAD that expects a different version just
+ * shows that (harmless) prompt; a recompute rebuilds the same geometry plus real element maps.
+ */
+export const ELEMENT_MAP_VERSION = '15.70200.5';
+
 export type PropertyValue =
   | { readonly kind: 'App::PropertyString'; readonly value: string }
   | { readonly kind: 'App::PropertyBool'; readonly value: boolean }
@@ -82,7 +94,7 @@ export function renderProperty(field: PropertyField, indent: string): string {
       return `${open}\n${renderPlacement(value.value, `${indent}  `)}\n${close}`;
     case 'Part::PropertyPartShape':
       return (
-        `${open}\n${indent}  <Part ElementMap="" file="${escapeXmlAttribute(value.file)}"/>\n` +
+        `${open}\n${indent}  <Part ElementMap="${ELEMENT_MAP_VERSION}" file="${escapeXmlAttribute(value.file)}"/>\n` +
         `${indent}  <ElementMap/>\n${close}`
       );
     case 'App::PropertyLink':

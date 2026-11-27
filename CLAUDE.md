@@ -14,8 +14,9 @@ to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and n
 doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,
 `wire.test.ts`). **Still missing**: any other object type, `GuiDocument.xml`, chaining a second
 feature onto one Body. Generated files **do** open in a real FreeCAD 1.1.4 headless
-(`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI is still
-unchecked) — that first open found three bugs no unit test caught, so run it after touching any
+(`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI has been checked
+only once, by hand, which found shapes loading `Touched` — see `ELEMENT_MAP_VERSION` in
+`src/xml/property.ts`) — that first open found three bugs no unit test caught, so run it after touching any
 writer. `tests/brep/topology.ts` checks BRep sub-shape references. Read `docs/README.md`
 and `docs/implementation-strategy.md` ("Implementation status") before writing more library code;
 the `docs/` research contains load-bearing findings (FreeCAD does not recompute geometry on file

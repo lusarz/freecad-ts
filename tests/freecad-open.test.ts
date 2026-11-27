@@ -11,7 +11,8 @@ import { saveFCStd } from '../src/save.js';
  * suite can't do. Skipped when `freecadcmd` isn't on PATH (e.g. CI). Set FREECADCMD to use a
  * different binary. First run against FreeCAD 1.1.4 found two bugs no other test caught: a
  * missing `<StringHasher2>` (FreeCAD loaded no objects) and wrong sub-shape references in the
- * prism/wire BRep writers (OCCT: `NCollection_IndexedMap::FindKey`).
+ * prism/wire BRep writers (OCCT: `NCollection_IndexedMap::FindKey`). A later GUI open found shape
+ * objects loading as `Touched` (recompute prompt) from an empty `ElementMap` version.
  */
 const FREECADCMD = process.env.FREECADCMD ?? 'freecadcmd';
 const hasFreecad = (() => {
@@ -33,6 +34,8 @@ def info(o):
     return {"null": s.isNull(), "valid": (not s.isNull()) and s.isValid(), "volume": 0 if s.isNull() else s.Volume,
             "solids": 0 if s.isNull() else len(s.Solids), "type": None if s.isNull() else s.ShapeType}
 loaded = {o.Name: dict(info(o), typeId=o.TypeId) for o in doc.Objects if hasattr(o, "Shape")}
+# Before recompute: "Touched" here is what makes the GUI ask to recompute on open
+touched = [o.Name for o in doc.Objects if "Touched" in o.State]
 doc.recompute()
 for o in doc.Objects:
     if o.Name in loaded:
@@ -41,7 +44,7 @@ for o in doc.Objects:
         # solve(): 0 = solved; negative = conflicting/redundant/failed (FreeCAD only prints those)
         loaded[o.Name]["solve"] = o.solve()
         loaded[o.Name]["constraints"] = [c.Type for c in o.Constraints]
-print("RESULT " + json.dumps({"count": len(doc.Objects), "objects": loaded}), flush=True)
+print("RESULT " + json.dumps({"count": len(doc.Objects), "touched": touched, "objects": loaded}), flush=True)
 `;
 
 interface ShapeInfo {
@@ -53,6 +56,7 @@ interface ShapeInfo {
 }
 interface Probe {
   count: number;
+  touched: string[];
   objects: Record<
     string,
     ShapeInfo & { typeId: string; recomputed: ShapeInfo; solve?: number; constraints?: string[] }
@@ -107,6 +111,9 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
     const result = await openInFreecad(doc);
     const shape = (name: string) => result.objects[name]!;
     expect(result.count).toBeGreaterThan(0);
+    // An outdated shape ElementMap version marks objects Touched on load, and the GUI then asks
+    // to "recompute for migration purposes" (see ELEMENT_MAP_VERSION in src/xml/property.ts).
+    expect(result.touched).toEqual([]);
 
     const uArea = 12 * 10 - 8 * 8;
     for (const [name, volume] of [

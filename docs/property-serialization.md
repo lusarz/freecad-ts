@@ -186,6 +186,9 @@ points at the actual BRep geometry, written by `TopoShape::exportBrep()` (effect
 `BRepTools::Write`). **`<ElementMap/>` empty is valid** — seen exactly as-is on a plain
 `Part::Box`'s `Shape` property. The populated, CDATA-heavy `<ElementMap2>` form (seen on
 `Pad.AddSubShape`) is Topological Naming Problem bookkeeping, not required for the shape to load.
+The version tag itself matters, though: an outdated one (including `""`) makes FreeCAD mark the
+object `Touched` on load. FreeCAD 1.1.4 writes `ElementMap="15.70200.5"` — see
+`geometry-and-brep.md`, "What can be skipped / stubbed safely".
 
 ## Extensions
 

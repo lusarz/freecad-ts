@@ -269,7 +269,15 @@ reused for the top through a translation `Location`); this library never writes 
 
 - **`<ElementMap>` / `<ElementMap2>` / `StringHasher`**: topological-naming-problem (TNP)
   robustness metadata. Confirmed from source + samples that an **empty** `<ElementMap/>` is valid
-  (seen as-is on a plain `Part::Box`, and accepted by FreeCAD 1.1.4 on generated files). Skip
+  (seen as-is on a plain `Part::Box`, and accepted by FreeCAD 1.1.4 on generated files). **The
+  `ElementMap="..."` version attribute on `<Part>` is not skippable, though**: on restore FreeCAD
+  compares it with its own element-map version, and on a mismatch marks the object `Touched`, so
+  the GUI asks to "recompute for migration purposes" on open. FreeCAD 1.1.4 writes `15.70200.5`
+  (also on a `Part::Box` with an empty `<ElementMap/>`) and, tested by patching generated files,
+  only checks the part after the last `.`: `15.70200.5`, `x.5`, `1.5` load clean; `""`, `5`,
+  `15.70200.4`, `15.70200.6` all load `Touched`. The library writes `15.70200.5` everywhere
+  (`ELEMENT_MAP_VERSION`, `src/xml/property.ts`). It then declares a current map that is empty;
+  FreeCAD itself does exactly that for a plain box, and a recompute builds real maps. Skip
   *populating* these for an MVP — the cost is reduced robustness of feature-chain references
   *inside FreeCAD* after further edits, not load failure. **But the empty `<StringHasher2>`
   element must still be written** (see `document-xml-schema.md`; omitting it makes FreeCAD load

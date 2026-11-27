@@ -39,7 +39,12 @@ important finding" first if you haven't.
   (`document-xml-schema.md`), the BRep sub-shape reference numbering in `prism.ts`/`wire.ts` and
   the `DistanceX`/`DistanceY` constraint codes (both in `geometry-and-brep.md`). Found by the
   `rc-car` sketch in `~/Arduino/projects/rc-car`, which uses this library for 3D-print parts.
-  Still not checked: opening in the FreeCAD **GUI** (view providers without `GuiDocument.xml`).
+  The same project then opened a generated file in the FreeCAD 1.1.4 **GUI**: it loads (view
+  providers without `GuiDocument.xml` are fine), but asked "Some documents require recomputation
+  for migration purposes [...] Recompute now?" because every shape object loaded as `Touched`.
+  Cause: the shapes' empty `ElementMap=""` version attribute; fixed by writing FreeCAD 1.1's
+  version string (`ELEMENT_MAP_VERSION` in `src/xml/property.ts`, `geometry-and-brep.md`). The
+  open test now asserts nothing loads `Touched` — the fix itself is verified headless only.
 
 ## The shape of the problem
 
@@ -97,8 +102,9 @@ binding. Adding a new supported object type is "add a property schema + a builde
 **Phase 0 — prove the container format, by hand, for one object.** ✅ **Done headless
 (2026-11-27, FreeCAD 1.1.4)** — see "Verified in a real FreeCAD" above. Answers:
   - Does a file with only `Document.xml` (no `GuiDocument.xml`) open? Yes in `freecadcmd`;
-    **the GUI is still unchecked**.
-  - Empty `<ElementMap/>`/`ElementMap=""` and no `*.Map.txt`: tolerated. Omitted
+    the GUI opens it too (checked once, by hand, from `rc-car`).
+  - Empty `<ElementMap/>` and no `*.Map.txt`: tolerated. `ElementMap=""` loads but marks
+    every shape object `Touched` (GUI recompute prompt) — now `15.70200.5`. Omitted
     `StringHasher2`: **not** tolerated (now written empty).
   - `Dependencies="0"` (no `<ObjectDeps>` block): works.
   - The zip needs no `FreeCAD Document` archive comment; `fflate`'s `zipSync` output loads.
@@ -124,10 +130,14 @@ of the things Phase 0 has not yet confirmed — see above).
 
 ## Open risks / unresolved questions (flagged, not guessed around)
 
-- **Opening in the FreeCAD GUI** is still unverified (only headless `freecadcmd` has opened
-  generated files so far). The headless check found three bugs that every unit test missed, so
+- **Opening in the FreeCAD GUI** has only been checked by hand, once (it found the
+  `ElementMap` recompute prompt). The headless check found three bugs that every unit test missed, so
   run `tests/freecad-open.test.ts` (needs `freecadcmd` on PATH) after any change to the writers,
   and extend it whenever a new object type is added.
+- **`ELEMENT_MAP_VERSION` is tied to the FreeCAD version.** FreeCAD 1.1.4 accepts any value
+  ending in `.5`; the 2022 sample has `.4`. A FreeCAD expecting another version shows the
+  recompute prompt again (harmless: the recompute rebuilds identical geometry). Re-check it when
+  testing against a new FreeCAD release.
 - **Per-object-type property schemas** beyond `Part::Box`/the few types sampled aren't documented
   here — each new supported FreeCAD type (Part primitives, PartDesign features, Sketcher,
   booleans...) needs its own property list pulled from FreeCAD's source or a fresh real-file

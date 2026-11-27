@@ -1,6 +1,7 @@
 import type { Placement } from '../math/placement.js';
 import { axisAngle } from '../math/placement.js';
 import {
+  isSketchArc,
   isSketchCircle,
   type SketchConstraint,
   type SketchGeometry,
@@ -181,8 +182,10 @@ function renderLinkSub(object: string, subElements: readonly string[], indent: s
  * `Part::GeomLineSegment` is supported (straight-edge-only sketches — see
  * docs/implementation-strategy.md).
  */
-/** Circles: `<Circle CenterX.. NormalX.. AngleXU Radius/>` under `type="Part::GeomCircle"`, as
- * FreeCAD 1.1.4 writes a sketch circle (normal +Z, `AngleXU` 0). */
+/** Circles: `<Circle CenterX.. NormalX.. AngleXU Radius/>` under `type="Part::GeomCircle"`; arcs:
+ * `<ArcOfCircle ... Radius StartAngle EndAngle/>` under `Part::GeomArcOfCircle`, always
+ * counter-clockwise from StartAngle to EndAngle (radians) — both as FreeCAD 1.1.4 writes them
+ * (normal +Z, `AngleXU` 0). */
 function renderGeometryList(geometry: readonly SketchGeometry[], indent: string): string {
   if (geometry.length === 0) {
     return `${indent}<GeometryList count="0">\n${indent}</GeometryList>`;
@@ -191,17 +194,25 @@ function renderGeometryList(geometry: readonly SketchGeometry[], indent: string)
   const items = geometry
     .map((element, i) => {
       const id = i + 1;
-      const [type, body] = isSketchCircle(element)
+      const f0 = `CenterZ="${f(0)}" NormalX="${f(0)}" NormalY="${f(0)}" NormalZ="${f(1)}" AngleXU="${f(0)}"`;
+      const [type, body] = isSketchArc(element)
         ? [
-            'Part::GeomCircle',
-            `<Circle CenterX="${f(element.center.x)}" CenterY="${f(element.center.y)}" CenterZ="${f(0)}" ` +
-              `NormalX="${f(0)}" NormalY="${f(0)}" NormalZ="${f(1)}" AngleXU="${f(0)}" Radius="${f(element.radius)}"/>`,
+            'Part::GeomArcOfCircle',
+            `<ArcOfCircle CenterX="${f(element.center.x)}" CenterY="${f(element.center.y)}" ${f0} ` +
+              `Radius="${f(element.radius)}" StartAngle="${f(Math.min(element.from, element.to))}" ` +
+              `EndAngle="${f(Math.max(element.from, element.to))}"/>`,
           ]
-        : [
-            'Part::GeomLineSegment',
-            `<LineSegment StartX="${f(element.start.x)}" StartY="${f(element.start.y)}" StartZ="${f(0)}" ` +
-              `EndX="${f(element.end.x)}" EndY="${f(element.end.y)}" EndZ="${f(0)}"/>`,
-          ];
+        : isSketchCircle(element)
+          ? [
+              'Part::GeomCircle',
+              `<Circle CenterX="${f(element.center.x)}" CenterY="${f(element.center.y)}" ${f0} ` +
+                `Radius="${f(element.radius)}"/>`,
+            ]
+          : [
+              'Part::GeomLineSegment',
+              `<LineSegment StartX="${f(element.start.x)}" StartY="${f(element.start.y)}" StartZ="${f(0)}" ` +
+                `EndX="${f(element.end.x)}" EndY="${f(element.end.y)}" EndZ="${f(0)}"/>`,
+            ];
       return (
         `${indent}  <Geometry type="${type}" id="${id}" migrated="1">\n` +
         `${indent}    <GeoExtensions count="1">\n` +

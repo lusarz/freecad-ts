@@ -19,7 +19,10 @@ export { buildBoxBrep } from './brep/box.js';
 export { buildPrismBrep } from './brep/prism.js';
 export { buildWireBrep } from './brep/wire.js';
 
+export type { PathSegment } from './math/path.js';
+export type { ProfileLoop } from './math/profile.js';
 export type {
+  SketchArc,
   SketchCircle,
   SketchConstraint,
   SketchGeometry,

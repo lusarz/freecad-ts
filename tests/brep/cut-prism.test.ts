@@ -8,7 +8,14 @@ import {
   polygonStrictlyInside,
   simplePolygonProblem,
 } from '../../src/math/polygon.js';
-import { loopsDisjoint, loopStrictlyInside, type ProfileLoop } from '../../src/math/profile.js';
+import { simplePathProblem, type PathSegment } from '../../src/math/path.js';
+import {
+  loopArea,
+  loopSegments,
+  loopsDisjoint,
+  loopStrictlyInside,
+  type ProfileLoop,
+} from '../../src/math/profile.js';
 import type { Vector2 } from '../../src/math/vector2.js';
 import { readTopology, rootType, solidVolume } from './topology.js';
 
@@ -21,6 +28,51 @@ const rect = (x: number, y: number, w: number, h: number): Vector2[] => [
 
 const poly = (points: Vector2[]): ProfileLoop => ({ kind: 'polygon', points });
 const box = (x: number, y: number, w: number, h: number): ProfileLoop => poly(rect(x, y, w, h));
+const DEG = Math.PI / 180;
+/** A stadium around the segment (x0,y0)-(x1,y1), horizontal, counter-clockwise. */
+const slot = (x0: number, x1: number, y: number, r: number): ProfileLoop => ({
+  kind: 'path',
+  segments: [
+    { kind: 'line', start: { x: x0, y: y - r }, end: { x: x1, y: y - r } },
+    { kind: 'arc', center: { x: x1, y }, radius: r, from: -90 * DEG, to: 90 * DEG },
+    { kind: 'line', start: { x: x1, y: y + r }, end: { x: x0, y: y + r } },
+    { kind: 'arc', center: { x: x0, y }, radius: r, from: 90 * DEG, to: 270 * DEG },
+  ],
+});
+const slotArea = (len: number, r: number) => 2 * r * len + Math.PI * r * r;
+const roundedBox = (x: number, y: number, w: number, h: number, r: number): ProfileLoop => ({
+  kind: 'path',
+  segments: [
+    { kind: 'line', start: { x: x + r, y }, end: { x: x + w - r, y } },
+    { kind: 'arc', center: { x: x + w - r, y: y + r }, radius: r, from: -90 * DEG, to: 0 },
+    { kind: 'line', start: { x: x + w, y: y + r }, end: { x: x + w, y: y + h - r } },
+    { kind: 'arc', center: { x: x + w - r, y: y + h - r }, radius: r, from: 0, to: 90 * DEG },
+    { kind: 'line', start: { x: x + w - r, y: y + h }, end: { x: x + r, y: y + h } },
+    { kind: 'arc', center: { x: x + r, y: y + h - r }, radius: r, from: 90 * DEG, to: 180 * DEG },
+    { kind: 'line', start: { x, y: y + h - r }, end: { x, y: y + r } },
+    { kind: 'arc', center: { x: x + r, y: y + r }, radius: r, from: 180 * DEG, to: 270 * DEG },
+  ],
+});
+const roundedArea = (w: number, h: number, r: number) => w * h - (4 - Math.PI) * r * r;
+/** An L (20 x 4 foot, 4 x 10 upright) at (ox, oy) scaled by k, with a concave fillet of radius
+ * 2k in its inner corner — a clockwise arc inside a counter-clockwise loop. */
+const filletedL = (ox: number, oy: number, k: number): ProfileLoop => {
+  const p = (x: number, y: number) => ({ x: ox + k * x, y: oy + k * y });
+  return {
+    kind: 'path',
+    segments: [
+      { kind: 'line', start: p(0, 0), end: p(20, 0) },
+      { kind: 'line', start: p(20, 0), end: p(20, 4) },
+      { kind: 'line', start: p(20, 4), end: p(6, 4) },
+      { kind: 'arc', center: p(6, 6), radius: 2 * k, from: -90 * DEG, to: -180 * DEG },
+      { kind: 'line', start: p(4, 6), end: p(4, 10) },
+      { kind: 'line', start: p(4, 10), end: p(0, 10) },
+      { kind: 'line', start: p(0, 10), end: p(0, 0) },
+    ],
+  };
+};
+const filletedLArea = (k: number) => k * k * (104 + 4 - Math.PI);
+
 const circle = (x: number, y: number, radius: number): ProfileLoop => ({
   kind: 'circle',
   center: { x, y },
@@ -82,6 +134,35 @@ describe('loop relations with circles (strict)', () => {
     expect(loopsDisjoint(circle(5, 5, 2), box(7, 0, 2, 10))).toBe(false); // tangent
     expect(loopsDisjoint(circle(5, 5, 1), box(0, 0, 10, 10))).toBe(false); // inside the box
     expect(loopsDisjoint(box(4, 4, 1, 1), circle(5, 5, 3))).toBe(false); // box inside circle
+  });
+});
+
+describe('loops with arcs', () => {
+  it('validity, relations and area', () => {
+    expect(simplePathProblem(loopSegments(slot(5, 12, 5, 1.5)))).toBeUndefined();
+    expect(simplePathProblem(loopSegments(filletedL(0, 0, 1)))).toBeUndefined();
+    expect(loopArea(slot(5, 12, 5, 1.5))).toBeCloseTo(slotArea(7, 1.5), 12);
+    expect(loopArea(roundedBox(0, 0, 20, 10, 2))).toBeCloseTo(roundedArea(20, 10, 2), 12);
+    expect(loopArea(filletedL(0, 0, 1))).toBeCloseTo(filletedLArea(1), 12);
+    // An arc bulging across a line: the path crosses itself.
+    const crossing: PathSegment[] = [
+      { kind: 'line', start: { x: 0, y: 0 }, end: { x: 4, y: 0 } },
+      { kind: 'line', start: { x: 4, y: 0 }, end: { x: 4, y: 1 } },
+      { kind: 'arc', center: { x: 2, y: 1 }, radius: 2, from: 0, to: -180 * DEG },
+      { kind: 'line', start: { x: 0, y: 1 }, end: { x: 0, y: 0 } },
+    ];
+    expect(simplePathProblem(crossing)).toMatch(/touch or cross|overlap/);
+
+    const plate = box(0, 0, 20, 10);
+    expect(loopStrictlyInside(slot(5, 12, 5, 1.5), plate)).toBe(true);
+    expect(loopStrictlyInside(slot(5, 12, 5, 5), plate)).toBe(false); // arcs tangent to edges
+    expect(loopStrictlyInside(circle(8, 5, 1), slot(5, 12, 5, 1.5))).toBe(true);
+    expect(loopsDisjoint(slot(2, 6, 5, 1), circle(9, 5, 1))).toBe(true);
+    expect(loopsDisjoint(slot(2, 6, 5, 1), circle(8, 5, 1))).toBe(false); // tangent
+    // The notch next to the concave fillet is outside the L.
+    expect(loopsDisjoint(filletedL(0, 0, 1), circle(10, 8, 1))).toBe(true);
+    expect(loopsDisjoint(filletedL(0, 0, 1), circle(6, 6, 2))).toBe(false); // tangent to fillet
+    expect(loopsDisjoint(filletedL(0, 0, 1), circle(6, 6, 1.9))).toBe(true);
   });
 });
 
@@ -218,6 +299,51 @@ describe.each([
         { loop: circle(9.5, 5, 1), from: -Infinity, to: Infinity },
       ],
       volume: 1000 - 80 * 2 - 2.25 * PI * 3 - 12 * 2 - PI * 1,
+    },
+    // Arcs, heights: bottom 1, top 6.
+    {
+      name: 'arcs: a rounded-rectangle outline',
+      outer: roundedBox(0, 0, 20, 10, 2),
+      steps: [],
+      volume: roundedArea(20, 10, 2) * 5,
+    },
+    {
+      name: 'arcs: a slot through-hole',
+      steps: [{ loop: slot(5, 12, 5, 1.5), from: -Infinity, to: Infinity }],
+      volume: 1000 - slotArea(7, 1.5) * 5,
+    },
+    {
+      name: 'arcs: a blind slot from the top and a round hole in a rounded outline',
+      outer: roundedBox(0, 0, 20, 10, 3),
+      steps: [
+        { loop: slot(4, 10, 5, 2), from: 4, to: 6 },
+        { loop: circle(15, 5, 1.5), from: -Infinity, to: Infinity },
+      ],
+      volume: roundedArea(20, 10, 3) * 5 - slotArea(6, 2) * 2 - 2.25 * PI * 5,
+    },
+    {
+      name: 'arcs: an L outline with a concave fillet',
+      outer: filletedL(0, 0, 1),
+      steps: [],
+      volume: filletedLArea(1) * 5,
+    },
+    {
+      name: 'arcs: an L-shaped pocket with a concave fillet (concave arc on an inward wall)',
+      steps: [{ loop: filletedL(1, 1, 0.4), from: 3, to: 6 }],
+      volume: 1000 - filletedLArea(0.4) * 3,
+    },
+    {
+      name: 'arcs: a slot-shaped boss on top',
+      steps: [{ loop: slot(5, 14, 5, 2), from: 6, to: 8, kind: 'add' as const }],
+      volume: 1000 + slotArea(9, 2) * 2,
+    },
+    {
+      name: 'arcs: a slot through the floor of a rounded seat',
+      steps: [
+        { loop: roundedBox(3, 2, 14, 6, 2), from: 4, to: 6 },
+        { loop: slot(7, 13, 5, 1), from: -Infinity, to: 6 },
+      ],
+      volume: 1000 - roundedArea(14, 6, 2) * 2 - slotArea(6, 1) * 3,
     },
     // Bosses (later pads), heights: bottom 1, top 6.
     {

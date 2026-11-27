@@ -51,6 +51,11 @@ const standoff = body.newSketch('XY_Plane', { offset: 10 });
 standoff.addCircle({ x: 35, y: 15 }, 3.5);
 body.pad(standoff, { length: 6 });
 
+// Arcs: slots, rounded rectangles, or addArc() inside a loop of lines.
+const slots = body.newSketch('XY_Plane', { offset: 10 });
+slots.addSlot({ x: 5, y: 15 }, { x: 12, y: 15 }, 1.6);
+body.pocket(slots, { throughAll: true });
+
 // Nested cuts: a bearing seat with an axle hole through its floor.
 const seat = body.newSketch('XY_Plane', { offset: 10 });
 seat.addCircle({ x: 20, y: 10 }, 5);

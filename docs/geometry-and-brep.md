@@ -234,6 +234,21 @@ wrong or negative volumes) on all three planes; `tests/freecad-open.test.ts` ope
 chains in FreeCAD, forces a full recompute and requires the stored and rebuilt volumes to match
 (stored and rebuilt face counts matched too when checked by hand).
 
+**Bosses (later Pads)** — generalized from the nested-cut model. Additions and cuts don't commute
+(a boss inside an earlier seat partly fills it; a seat cut into an earlier boss doesn't), so the
+model became *ordered steps*: the base Pad, then each Pad (`add`) or Pocket (`cut`) on a loop. A
+region's material is the result of applying, in feature order, every step whose loop contains
+it. Rules: one interval per region at the end (two = an enclosed void, or a boss floating off the
+surface), each region's material overlaps its parent region's by a positive height (no islands in
+a through hole, nothing joined only along an edge), every step changes something. Walls come from
+the symmetric difference of a loop's parent and own material: parent-only bands face into the loop
+(a cut's wall), own-only bands face out of it (a boss's side, oriented like the outline). Cap rules
+are unchanged. A later sketch with one loop inside another (FreeCAD would make a ring) throws:
+pad the boss, then pocket its hole. Checked in FreeCAD 1.1.4: a standoff with a hole through it
+and the plate, a rib below the plate (negative offset), a pin rising from a seat floor, stacked
+bosses, a boss on an XZ flange — stored and rebuilt volumes and bounding boxes equal, and face
+counts equal by hand.
+
 ## Circles: cylinders, circle edges and seams (2026-11-27)
 
 Full circles in sketches (`Sketch.addCircle`) give round holes, round pockets and round pads. The

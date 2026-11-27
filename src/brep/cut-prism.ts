@@ -4,6 +4,7 @@ import {
   loopArea,
   loopSegments,
   loopsDisjoint,
+  loopsEqual,
   loopStrictlyInside,
   normalizeLoop,
   type ProfileLoop,
@@ -31,10 +32,12 @@ export interface PrismStep {
  * This is the whole geometry model behind `Body.pad()` + `Body.pocket()`. It is deliberately
  * narrow, because without a boolean kernel the result has to be built directly (see
  * docs/implementation-strategy.md):
- * - every step's loop lies strictly inside `outer`, and any two step loops are either strictly
- *   nested (one inside the other, not touching — a bearing seat with an axle hole through its
- *   floor, a boss with a hole) or share no point at all;
- * - the loops form a tree (each step's parent is the smallest loop around it). A region of it —
+ * - every step's loop lies strictly inside `outer`, and any two step loops are either the same
+ *   loop (a seat cut into each face, sharing one profile), strictly nested (one inside the other,
+ *   not touching — a bearing seat with an axle hole through its floor, a boss with a hole) or
+ *   share no point at all;
+ * - the distinct loops form a tree (each loop's parent is the smallest loop around it; steps on
+ *   the same loop share its node). A region of it —
  *   a loop minus the loops directly inside it — gets its material by applying, in order, every
  *   step whose loop contains it. Afterwards each region must hold one interval of material or
  *   none (two would mean an enclosed void, or a boss floating off the surface), and a region's
@@ -56,9 +59,11 @@ const EPSILON = 1e-9;
 type Interval = { readonly lo: number; readonly hi: number } | undefined;
 type Intervals = readonly { readonly lo: number; readonly hi: number }[];
 
-/** The containment tree: node 0 is the outline, node i + 1 is step i. */
+/** The containment tree: node 0 is the outline, the rest are the distinct step loops. */
 export interface CutPrismRegions {
   readonly loops: readonly ProfileLoop[];
+  /** `nodeOf[s]`: the node holding step s's loop. */
+  readonly nodeOf: readonly number[];
   /** `parent[i]` for i >= 1; `parent[0]` is -1. */
   readonly parent: readonly number[];
   readonly children: readonly (readonly number[])[];
@@ -102,8 +107,6 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
     throw new RangeError('A circle needs a positive radius');
   }
   const steps = prism.steps;
-  const loops = [prism.outer, ...steps.map((s) => s.loop)].map(normalizeLoop);
-  const count = loops.length;
   const label = (i: number): string => {
     const step = steps[i]!;
     return `${step.kind === 'add' ? 'Pad step' : 'Cut'} ${i} (heights ${step.from}..${step.to})`;
@@ -117,6 +120,24 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
       );
     }
   });
+  // Steps on the same loop (e.g. a seat cut into each face) share one node.
+  const loops = [normalizeLoop(prism.outer)];
+  const nodeSteps: number[][] = [[]];
+  const nodeOf = steps.map((step, s) => {
+    let node = loops.findIndex((loop, j) => j > 0 && loopsEqual(loop, step.loop));
+    if (node < 0) {
+      node = loops.push(normalizeLoop(step.loop)) - 1;
+      nodeSteps.push([]);
+    }
+    nodeSteps[node]!.push(s);
+    return node;
+  });
+  const count = loops.length;
+  /** The label of the step behind node i's region (preferring a pad step, else the first). */
+  const nodeLabel = (i: number): string =>
+    label(nodeSteps[i]!.find((s) => steps[s]!.kind === 'add') ?? nodeSteps[i]![0]!);
+  const nodeHasPad = (i: number): boolean => nodeSteps[i]!.some((s) => steps[s]!.kind === 'add');
+
   // Pairwise: strictly nested or fully apart.
   const inside: boolean[][] = loops.map(() => loops.map(() => false)); // inside[a][b]: a in b
   for (let a = 1; a < count; a++) {
@@ -125,8 +146,8 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
       else if (loopStrictlyInside(loops[b]!, loops[a]!)) inside[b]![a] = true;
       else if (!loopsDisjoint(loops[a]!, loops[b]!)) {
         throw new RangeError(
-          `Steps ${a - 1} and ${b - 1} overlap or touch in the sketch plane; profiles must be ` +
-            'fully apart or one strictly inside the other',
+          `Steps ${nodeSteps[a]![0]} and ${nodeSteps[b]![0]} overlap or touch in the sketch ` +
+            'plane; profiles must be the same, fully apart or one strictly inside the other',
         );
       }
     }
@@ -158,7 +179,7 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
     const around = chain(i);
     let set: Intervals = [{ lo: prism.bottom, hi: prism.top }];
     for (let s = 0; s < upTo; s++) {
-      if (s === skip || !around.has(s + 1)) continue;
+      if (s === skip || !around.has(nodeOf[s]!)) continue;
       const { from, to } = steps[s]!;
       set = steps[s]!.kind === 'add' ? union(set, from, to) : subtract(set, from, to);
     }
@@ -167,7 +188,7 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
 
   // Every step must change something inside its loop.
   steps.forEach((step, s) => {
-    const nodes = subtree(s + 1);
+    const nodes = subtree(nodeOf[s]!);
     const changed = nodes.some(
       (i) => !sameIntervals(evaluate(i, steps.length), evaluate(i, steps.length, s)),
     );
@@ -186,12 +207,11 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
   const material: Interval[] = loops.map((_, i) => {
     const set = evaluate(i, steps.length);
     if (set.length > 1) {
-      const step = steps[i - 1];
       throw new RangeError(
-        i === 0 || !step || step.kind !== 'add'
-          ? `${i === 0 ? 'The solid' : label(i - 1)} would leave an enclosed void inside the ` +
+        i === 0 || !nodeHasPad(i)
+          ? `${i === 0 ? 'The solid' : nodeLabel(i)} would leave an enclosed void inside the ` +
               'solid; a cut must reach the top or the bottom of the material'
-          : `${label(i - 1)} would float off the solid; a pad must start on or inside the solid ` +
+          : `${nodeLabel(i)} would float off the solid; a pad must start on or inside the solid ` +
               '(sketch it on its surface)',
       );
     }
@@ -203,12 +223,12 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
     if (!own) continue;
     if (!outside || Math.min(own.hi, outside.hi) - Math.max(own.lo, outside.lo) <= EPSILON) {
       throw new RangeError(
-        `${label(i - 1)} would leave material that isn't attached to the rest of the solid ` +
+        `${nodeLabel(i)} would leave material that isn't attached to the rest of the solid ` +
           '(inside a through hole, or touching only along an edge)',
       );
     }
   }
-  return { loops, parent, children, material };
+  return { loops, nodeOf, parent, children, material };
 }
 
 /** The solid's volume: each region's area times its material's length. */

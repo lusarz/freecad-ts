@@ -345,7 +345,48 @@ describe.each([
       ],
       volume: 1000 - roundedArea(14, 6, 2) * 2 - slotArea(6, 1) * 3,
     },
-    // Bosses (later pads), heights: bottom 1, top 6.
+    // The same profile cut from both faces (heights: bottom 1, top 6).
+    {
+      name: 'same loop: a bearing seat into each face, a wall left between',
+      steps: [
+        { loop: circle(10, 5, 3), from: 4, to: 6 },
+        { loop: circle(10, 5, 3), from: -Infinity, to: 3 },
+      ],
+      volume: 1000 - 9 * PI * 4,
+    },
+    {
+      name: 'same loop: seats from both faces plus an axle hole through the wall',
+      steps: [
+        { loop: circle(10, 5, 3), from: 4, to: 6 },
+        { loop: circle(10, 5, 1), from: -Infinity, to: Infinity },
+        { loop: circle(10, 5, 3), from: 1, to: 3 },
+      ],
+      volume: 1000 - 9 * PI * 4 - PI * 1,
+    },
+    {
+      name: 'same loop: a square recess from each face, sketched in opposite directions',
+      steps: [
+        { loop: holeA, from: 5, to: 6 },
+        { loop: poly(rect(2, 2, 4, 4).reverse()), from: 1, to: 3 },
+      ],
+      volume: 1000 - 16 * 3,
+    },
+    {
+      name: 'same loop: slots from both faces that meet (a through slot in two cuts)',
+      steps: [
+        { loop: slot(5, 12, 5, 1.5), from: 4, to: 6 },
+        { loop: slot(5, 12, 5, 1.5), from: 1, to: 4 },
+      ],
+      volume: 1000 - slotArea(7, 1.5) * 5,
+    },
+    {
+      name: 'same loop: a boss with a pocket of the same outline back into it',
+      steps: [
+        { loop: circle(10, 5, 3), from: 6, to: 10, kind: 'add' as const },
+        { loop: circle(10, 5, 3), from: 8, to: 10 },
+      ],
+      volume: 1000 + 9 * PI * 2,
+    },
     {
       name: 'boss: a round boss on top',
       steps: [{ loop: circle(5, 5, 2), from: 6, to: 9, kind: 'add' as const }],
@@ -490,6 +531,22 @@ describe('buildCutPrismBrep rejects what it cannot build', () => {
         { loop: circle(4, 4, 1), from: 2, to: 4, kind: 'add' as const },
       ],
       error: /isn't attached to the rest of the solid/,
+    },
+    {
+      name: 'the same seat from both faces meeting (a through hole by two cuts, then a void)',
+      steps: [
+        { loop: circle(10, 5, 2), from: 2, to: 3 },
+        { loop: circle(10, 5, 2), from: 4, to: 5 },
+      ],
+      error: /enclosed void/,
+    },
+    {
+      name: 'the same pocket twice (the second changes nothing)',
+      steps: [
+        { loop: circle(10, 5, 2), from: 4, to: 6 },
+        { loop: circle(10, 5, 2), from: 4, to: 6 },
+      ],
+      error: /misses the solid there/,
     },
     {
       name: 'a boss inside the solid (adds nothing)',

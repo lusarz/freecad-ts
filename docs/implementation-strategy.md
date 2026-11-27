@@ -41,6 +41,11 @@ important finding" first if you haven't.
 - **Done (2026-11-27)**: **nested cuts** — a cut strictly inside another (bearing seat with an
   axle hole through its floor, counterbore, seat over a bottom recess), in any pocket order.
   `cut-prism.ts` works on a loop containment tree; see `geometry-and-brep.md`, "Nested cuts".
+- **Done (2026-11-27)**: **the same loop cut from both faces** — e.g. a bearing seat pocketed
+  into the top and an identical one into the bottom, a wall left between (found by rc-car:
+  identical loops were rejected as "touching"). Steps whose loops are equal (`loopsEqual`, any
+  start point/direction) share one node of the containment tree; the per-region interval logic
+  already handled the depths. Verified in `freecadcmd`.
 - **Done (2026-11-27)**: **arcs** in sketch loops (`addArc`, `addSlot`, `addRoundedRectangle`):
   slots, rounded outlines and pockets, concave fillets, D-shapes, under the same Pad/Pocket/boss
   rules. Arc walls are partial cylinders; see `geometry-and-brep.md`, "Arcs".

@@ -359,8 +359,8 @@ export class Sketch implements ObjectBuilder {
  *   runs along the base pad's axis;
  * - each of its loops lies strictly inside the base pad's outline, and relative to every other
  *   loop (the base pad's inner loops, earlier features, the same sketch's other loops) it is
- *   either strictly inside, strictly around, or fully apart — never touching or partly
- *   overlapping. Nesting gives a bearing seat with an axle hole through its floor, a counterbore,
+ *   either the very same loop (a seat pocketed into each face), strictly inside, strictly
+ *   around, or fully apart — never touching or partly overlapping. Nesting gives a bearing seat with an axle hole through its floor, a counterbore,
  *   a hole through a boss. Loops nested inside each other *in one sketch* (a ring) aren't
  *   supported after the base pad: pad or pocket the inner loop as a separate feature;
  * - inside each loop, what's left must be one solid layer, attached to the material around it:

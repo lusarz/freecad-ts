@@ -197,6 +197,9 @@ That's independent of the order the pockets were added in. Faces follow from the
   height share one face: a counterbore's outer region and the body share the bottom face, and a
   seat's floor is one face with the axle hole's rim as its hole.
 Each rim (loop at a height) belongs to exactly one band and one cap, used once each way.
+Steps with *identical* loops (a seat pocketed into each face) share one tree node: its region
+applies all of them in order, so a top seat and a bottom seat leave one interval (the wall
+between) with two inward bands — no special case beyond merging the nodes.
 Checked: `tests/brep/cut-prism.test.ts` (topology + independent volume, all three planes) and
 `tests/freecad-open.test.ts` (seat + axle in both orders, counterbore, membrane; stored and
 rebuilt volumes equal; by hand, face counts too).

@@ -12,7 +12,7 @@ export default defineConfig({
       include: ['src/**'],
       // Today's levels with FreeCAD absent (as in CI), rounded down: coverage may rise, not drop.
       // Raise them when it rises.
-      thresholds: { statements: 94, branches: 89, functions: 97, lines: 95 },
+      thresholds: { statements: 94, branches: 90, functions: 98, lines: 96 },
     },
   },
 });

@@ -102,6 +102,7 @@ export function buildSolidBrep(
   edges: readonly SolidEdge[],
   faces: readonly SolidFace[],
 ): string {
+  checkVertexIndices(vertices, edges);
   const uses = edgeUses(edges, faces);
   const builder = new SolidBrepBuilder();
   const surfaces = faces.map((face) => builder.addSurface(face.surface));
@@ -111,9 +112,7 @@ export function buildSolidBrep(
   const vertexId = (v: number): number => {
     let id = vertexIds.get(v);
     if (id === undefined) {
-      const point = vertices[v];
-      if (!point) throw new RangeError(`Missing vertex ${v}`);
-      id = builder.addVertex(point);
+      id = builder.addVertex(vertices[v]!);
       vertexIds.set(v, id);
     }
     return id;
@@ -134,6 +133,15 @@ export function buildSolidBrep(
     ),
   );
   return builder.render(builder.addSolid(builder.addShell(faceIds)));
+}
+
+/** Every edge's vertices must exist (checked first: the edge checks read their points). */
+function checkVertexIndices(vertices: readonly Vector3[], edges: readonly SolidEdge[]): void {
+  edges.forEach((edge, e) => {
+    for (const v of edge.kind === 'circle' ? [edge.vertex] : [edge.start, edge.end]) {
+      if (!vertices[v]) throw new RangeError(`Edge ${e} uses missing vertex ${v}`);
+    }
+  });
 }
 
 /** Who uses an edge: which face, and which way. */

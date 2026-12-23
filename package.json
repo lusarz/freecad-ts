@@ -68,7 +68,7 @@
     "@lusarz/prettier-config": "^1.0.3",
     "@lusarz/tsconfig": "^1.0.4",
     "@semantic-release/exec": "^7.1.0",
-    "@semantic-release/git": "^11.0.1",
+    "@semantic-release/git": "^12.0.0",
     "@types/node": "^22.10.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.1.8",

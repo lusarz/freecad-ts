@@ -96,7 +96,11 @@ them separate:
    (the general path `Body` falls back to when `CutPrism` can't build a feature: boundary
    evaluation of an ordered feature list — each carrier plane split by a 2D arrangement of lines
    and arcs, `src/math/arrangement.ts`, each cylinder by an angle × height grid, pieces kept where
-   material is on one side only — see `geometry-and-brep.md`'s "Features on several planes"),
+   material is on one side only — see `geometry-and-brep.md`'s "Features on several planes";
+   `feature-solid.ts` keeps the `Model` (surfaces, intersections, probing for material), and
+   `src/brep/feature-solid/` its self-contained steps: `plane-faces.ts`/`cylinder-faces.ts` turn
+   one surface's classified pieces into faces, `assemble.ts` shares edges, checks the shell and
+   writes it, plus `clip.ts` (2D clipping), `frame.ts` and `shared.ts`),
    `wire.ts` (a sketch's
    loose-`Wire` shape (lines, arcs or one circle), or a `Compound` of wires for a multi-loop sketch — `Sketch.render()` uses
    this), `format.ts` (the two numeric-precision

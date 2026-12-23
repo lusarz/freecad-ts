@@ -36,6 +36,7 @@
     "audit": "npx @lusarz/npm-project-kit audit .",
     "build": "tsc -p tsconfig.build.json",
     "dev": "vitest",
+    "examples": "npm run build && node examples/generate.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",

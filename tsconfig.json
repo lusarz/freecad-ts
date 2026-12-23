@@ -15,8 +15,13 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "outDir": "dist"
+    "outDir": "dist",
+    // examples/ import the package by name, as a user would. Keep the shared config's alias.
+    "paths": {
+      "@/*": ["./src/*"],
+      "freecad-ts": ["./src/index.ts"]
+    }
   },
-  "include": ["src", "tests"],
+  "include": ["src", "tests", "examples", "vitest.config.ts"],
   "extends": "@lusarz/tsconfig"
 }

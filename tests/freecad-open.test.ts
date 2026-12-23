@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { FreeCADDocument } from '../src/document/document.js';
 import { rotationFromAxisAngle } from '../src/math/quaternion.js';
 import { saveFCStd } from '../src/save.js';
+import { EXAMPLES } from './examples.js';
 
 /**
  * Opens a library-written file in a real FreeCAD (`freecadcmd`) — the check the rest of the
@@ -820,4 +821,20 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape.recomputed.difference, `${name} stored vs rebuilt`).toBeLessThan(1e-6);
     }
   }, 180_000);
+
+  it.each(EXAMPLES)(
+    'opens examples/%s with every stored solid matching its rebuild',
+    async (_name, build) => {
+      const result = await openInFreecad(build());
+      expect(result.touched).toEqual([]);
+      expect(result.failed).toEqual({});
+      const features = Object.entries(result.objects).filter(([, o]) => /^PartDesign::(Pad|Pocket)$/.test(o.typeId));
+      expect(features.length).toBeGreaterThan(0);
+      for (const [name, shape] of features) {
+        expect(shape, name).toMatchObject({ null: false, valid: true, solids: 1, type: 'Solid' });
+        expect(shape.recomputed.difference, `${name} stored vs rebuilt`).toBeLessThan(1e-6);
+      }
+    },
+    180_000,
+  );
 });

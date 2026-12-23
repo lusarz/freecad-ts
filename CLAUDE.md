@@ -125,6 +125,12 @@ what's actually done vs. planned — check it (and "Open risks" below it) before
 "should just work." Unit tests alone have proven insufficient: always also run
 `npx vitest run tests/freecad-open.test.ts` with FreeCAD installed (it is skipped otherwise).
 
+`examples/` holds complete example parts (each exports `build(): FreeCADDocument` and imports
+`freecad-ts` by name — `tsconfig.json` `paths` and `vitest.config.ts` alias it to `src/index.ts`;
+at runtime, `npm run examples`, Node self-references the built `dist/`). `tests/examples.ts` lists
+them (a test checks the list matches the folder), and `tests/freecad-open.test.ts` opens every one
+in FreeCAD — add a new example to that list, and keep the README's examples table in step.
+
 `docs/samples/` holds real `.FCStd` files (one third-party, two official FreeCAD examples, two written by FreeCAD 1.1.4 from `circles.py`/`arcs.py`) used as
 ground truth during research — and, now, as test fixtures (`tests/brep/box.test.ts` unzips
 `EngineBlock.FCStd` directly and compares against it) — plus one pre-extracted

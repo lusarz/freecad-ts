@@ -3,21 +3,22 @@
 [![npm](https://img.shields.io/npm/v/freecad-ts)](https://www.npmjs.com/package/freecad-ts)
 [![license](https://img.shields.io/npm/l/freecad-ts)](./LICENSE)
 
-A TypeScript library for writing `.FCStd` files that [FreeCAD](https://www.freecad.org/) can open
-natively — not just a neutral-format exporter (STEP/IGES), but a writer of FreeCAD's own
-zip+XML project format.
+Generate [FreeCAD](https://www.freecad.org/) parts from TypeScript, as native `.FCStd` files with a
+real feature tree. Open the file and you get a Body with its sketches, Pads and Pockets, ready to
+keep editing in FreeCAD, not a mesh or a STEP export.
 
-**Status**: early. `Part::Box` works end to end, and so does a FreeCAD-like sketch-then-pad
-workflow (lines, arcs and circles; a first pad per body, then pockets and further pads on any
-standard plane — X, Y or Z — that may cross the outline and each other) — both have
-geometry verified
-against real FreeCAD output, byte-for-byte where a real file exists to check against
-(`Part::Box`) and numerically where it doesn't (the general prism/wire writers the sketch/pad
-workflow needs). Generated files open in a real FreeCAD 1.1.4 (headless `freecadcmd`): valid
-solids, expected volumes, and FreeCAD's recompute agrees with the stored geometry
-(`tests/freecad-open.test.ts`, which runs when `freecadcmd` is installed). No other object type
-exists yet, there's no `GuiDocument.xml`/view-state support, and the FreeCAD GUI has only been
-checked by hand — see [`docs/implementation-strategy.md`](./docs/implementation-strategy.md).
+![examples/enclosure-lid.ts opened in FreeCAD: the model tree shows the Body with its Pads and Pockets](./docs/images/enclosure-lid.png)
+
+## Why
+
+- **Editable output.** Code-CAD tools such as OpenSCAD, JSCAD or CadQuery export finished
+  geometry (STL, STEP). freecad-ts writes FreeCAD's own project format, so the result is a
+  parametric model you can open, inspect and change by hand.
+- **Plain TypeScript, no geometry kernel.** No WASM, no native code, one small runtime
+  dependency. Generate parts from scripts, build tools or tests.
+- **Checked against FreeCAD itself.** The test suite opens generated files in FreeCAD 1.1.4, has
+  FreeCAD rebuild every feature from its sketch, and requires the result to match the stored
+  geometry exactly.
 
 ## Installation
 
@@ -27,7 +28,63 @@ npm install freecad-ts
 
 Requires Node.js 20 or newer. The package is ESM-only and ships its own TypeScript types.
 
-## Usage
+## Quick start
+
+```ts
+import { FreeCADDocument, saveFCStd } from 'freecad-ts';
+
+const doc = new FreeCADDocument({ label: 'Plate' });
+const body = doc.addBody();
+
+// Sketch a rounded rectangle on the XY plane and pad it 3 mm up.
+const outline = body.newSketch('XY_Plane');
+outline.addRoundedRectangle(0, 0, 60, 40, 4);
+body.pad(outline, { length: 3 });
+
+// Sketch four circles on the top face and cut them through the plate.
+const holes = body.newSketch('XY_Plane', { offset: 3 });
+holes
+  .addCircle({ x: 6, y: 6 }, 1.6)
+  .addCircle({ x: 54, y: 6 }, 1.6)
+  .addCircle({ x: 6, y: 34 }, 1.6)
+  .addCircle({ x: 54, y: 34 }, 1.6);
+body.pocket(holes, { throughAll: true });
+
+await saveFCStd(doc, 'plate.FCStd');
+```
+
+Open `plate.FCStd` in FreeCAD and you'll find the Body, both sketches, the Pad and the Pocket.
+
+## Examples
+
+Complete parts in [`examples/`](./examples), each verified in FreeCAD by the test suite:
+
+| Example                                             | What it shows                                                                            |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [`l-bracket.ts`](./examples/l-bracket.ts)           | An L profile padded from `XZ_Plane`, holes cut from two other planes, an adjustment slot |
+| [`enclosure-lid.ts`](./examples/enclosure-lid.ts)   | Screw holes, a display window, a label recess and a ring-shaped locating lip             |
+| [`mounting-plate.ts`](./examples/mounting-plate.ts) | Standoffs padded on a plate, screw holes through them, ventilation slots                 |
+
+In a clone of this repo, `npm run examples` writes them all to `examples/output/` (needs Node.js
+22.18 or newer, which runs TypeScript directly).
+
+## What's supported
+
+- **Bodies** (`PartDesign::Body`), optionally placed anywhere in the document, and `Part::Box`.
+- **Sketches** on `XY_Plane`, `XZ_Plane` or `YZ_Plane`, with an offset along the plane's normal:
+  lines, polygons, circles, arcs, slots and rounded rectangles, several loops per sketch.
+- **Pad** and **Pocket** (by length or through all), in any order: a first Pad, then any number
+  of Pockets and further Pads (bosses), on any of the three planes. Loops may be nested, overlap
+  each other or cross the part's outline.
+
+Not yet: other object types (`Part::Cylinder`, fillets, chamfers, general booleans), Pad/Pocket
+`Reversed`/`Midplane`/`TwoLengths`, sketches on faces or custom datum planes, holes that meet a
+round wall at an angle, and colours or other view settings (`GuiDocument.xml`). See
+[`docs/implementation-strategy.md`](./docs/implementation-strategy.md) for the details.
+
+## API tour
+
+One Body that uses every feature, with comments:
 
 ```ts
 import { FreeCADDocument, rotationFromAxisAngle, saveFCStd } from 'freecad-ts';

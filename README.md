@@ -2,6 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/freecad-ts)](https://www.npmjs.com/package/freecad-ts)
 [![license](https://img.shields.io/npm/l/freecad-ts)](./LICENSE)
+[![sponsor](https://img.shields.io/github/sponsors/lusarz?label=sponsor&logo=githubsponsors)](https://github.com/sponsors/lusarz)
 
 Generate [FreeCAD](https://www.freecad.org/) parts from TypeScript, as native `.FCStd` files with a
 real feature tree. Open the file and you get a Body with its sketches, Pads and Pockets, ready to
@@ -180,6 +181,12 @@ Start with [`docs/README.md`](./docs/README.md) — it indexes the format resear
 (container structure, `Document.xml`/`GuiDocument.xml` schema, property serialization, the BRep
 geometry format) and links to real sample `.FCStd` files under [`docs/samples/`](./docs/samples)
 used as ground truth.
+
+## Support
+
+If freecad-ts saves you time, consider [sponsoring its development](https://github.com/sponsors/lusarz).
+Bug reports and feature requests in [issues](https://github.com/lusarz/freecad-ts/issues) help
+too.
 
 ## License
 

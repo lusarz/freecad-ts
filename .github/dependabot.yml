@@ -4,12 +4,26 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
-    open-pull-requests-limit: 2
+    # Room for the grouped minor/patch PR plus a few separate major-version PRs.
+    open-pull-requests-limit: 5
     rebase-strategy: "disabled"
     groups:
-      all:
+      # Minor and patch updates together in one PR. Majors aren't grouped, so each comes as its
+      # own PR and a risky one (e.g. semantic-release) can't block the rest.
+      minor-and-patch:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # @lusarz/eslint-config's peer dependency is typescript ^6; allow 7 there first.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Newer Node types would let code use APIs that older supported Node versions
+      # ("engines": ">=20") lack, so stay on the current major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -85,7 +85,9 @@ important finding" first if you haven't.
   for migration purposes [...] Recompute now?" because every shape object loaded as `Touched`.
   Cause: the shapes' empty `ElementMap=""` version attribute; fixed by writing FreeCAD 1.1's
   version string (`ELEMENT_MAP_VERSION` in `src/xml/property.ts`, `geometry-and-brep.md`). The
-  open test now asserts nothing loads `Touched` — the fix itself is verified headless only.
+  open test now asserts nothing loads `Touched`. A second GUI check (2026-12-23, FreeCAD 1.1.4)
+  opened `examples/enclosure-lid.ts` — arcs, a ring-shaped boss, through and blind pockets: the
+  model tree and the geometry are as expected, and no feature is marked as needing a recompute.
 
 ## The shape of the problem
 
@@ -143,7 +145,7 @@ binding. Adding a new supported object type is "add a property schema + a builde
 **Phase 0 — prove the container format, by hand, for one object.** ✅ **Done headless
 (2026-11-27, FreeCAD 1.1.4)** — see "Verified in a real FreeCAD" above. Answers:
   - Does a file with only `Document.xml` (no `GuiDocument.xml`) open? Yes in `freecadcmd`;
-    the GUI opens it too (checked once, by hand, from `rc-car`).
+    the GUI opens it too (checked by hand twice: from `rc-car`, then `examples/enclosure-lid.ts`).
   - Empty `<ElementMap/>` and no `*.Map.txt`: tolerated. `ElementMap=""` loads but marks
     every shape object `Touched` (GUI recompute prompt) — now `15.70200.5`. Omitted
     `StringHasher2`: **not** tolerated (now written empty).
@@ -172,8 +174,8 @@ of the things Phase 0 has not yet confirmed — see above).
 
 ## Open risks / unresolved questions (flagged, not guessed around)
 
-- **Opening in the FreeCAD GUI** has only been checked by hand, once (it found the
-  `ElementMap` recompute prompt). The headless check found three bugs that every unit test missed, so
+- **Opening in the FreeCAD GUI** has only been checked by hand, twice (the first found the
+  `ElementMap` recompute prompt; the second, on `examples/enclosure-lid.ts`, found nothing). The headless check found three bugs that every unit test missed, so
   run `tests/freecad-open.test.ts` (needs `freecadcmd` on PATH) after any change to the writers,
   and extend it whenever a new object type is added.
 - **A failed rebuild keeps the old shape.** FreeCAD leaves the previous `Shape` on an object whose

@@ -24,9 +24,9 @@ type, `GuiDocument.xml`, intersections that are neither lines nor circles (a hol
 wall at an angle), or anything else a real boolean would be needed for. The FreeCAD open test forces a
 full rebuild and requires every object `Up-to-date` afterwards — a failed rebuild keeps the old
 shape, which once hid a real bug. Generated files **do** open in a real FreeCAD 1.1.4 headless
-(`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI has been checked
-only once, by hand, which found shapes loading `Touched` — see `ELEMENT_MAP_VERSION` in
-`src/xml/property.ts`) — that first open found three bugs no unit test caught, so run it after touching any
+(`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI has only been
+checked by hand, twice: the first found shapes loading `Touched` — see `ELEMENT_MAP_VERSION` in
+`src/xml/property.ts` — and the second, `examples/enclosure-lid.ts` on 2026-12-23, found nothing). The first headless open found three bugs no unit test caught, so run it after touching any
 writer. `tests/brep/topology.ts` checks BRep sub-shape references. Read `docs/README.md`
 and `docs/implementation-strategy.md` ("Implementation status") before writing more library code;
 the `docs/` research contains load-bearing findings (FreeCAD does not recompute geometry on file
@@ -139,9 +139,15 @@ ground truth during research — and, now, as test fixtures (`tests/brep/box.tes
 ## Toolchain notes specific to this repo
 
 - ESM-only package (`"type": "module"` in package.json) — no CJS build or dual-package concerns.
-- `tsconfig.json` is the editor/typecheck/test config (includes `src` + `tests`); `tsconfig.build.json`
-  extends it, sets `rootDir: "src"`, and excludes tests — that split exists because `rootDir`
-  can't simultaneously be `src` while `tests/` is also included for typechecking.
+- `tsconfig.json` is the editor/typecheck/test config (includes `src`, `tests`, `examples` and
+  `vitest.config.ts`); `tsconfig.build.json` extends it, sets `rootDir: "src"` and includes only
+  `src` — that split exists because `rootDir` can't simultaneously be `src` while the rest is also
+  included for typechecking.
+- The library runs in browsers as well as Node: `src/` must not import Node built-ins (use web
+  globals such as `crypto.randomUUID()`). The one exception, `saveFCStd`'s file write, goes
+  through `#fs` — package.json `"imports"` maps it to `fs/promises` in Node and to
+  `browser/fs.js` (a stub that throws) elsewhere; `browser/fs.d.ts` types it.
+  `tests/browser.test.ts` bundles `src/index.ts` with esbuild for the browser to keep it that way.
 - ESLint's type-aware rules (`tseslint.configs.recommendedTypeChecked`) are scoped to `files:
 ['**/*.ts']` only, specifically so `eslint.config.js` itself (a `.js` file, not part of any
   tsconfig project) doesn't fail `projectService` resolution.

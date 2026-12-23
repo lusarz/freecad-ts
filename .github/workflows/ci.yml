@@ -30,3 +30,9 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+
+      # Checks the repo against npm-project-kit's conventions (shared configs, scripts, CI files).
+      # It's fetched from GitHub Packages, like the @lusarz config devDependencies.
+      - run: npm run audit
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}

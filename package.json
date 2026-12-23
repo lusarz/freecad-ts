@@ -48,6 +48,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "outdated": "npm-check-updates",
     "outdated:fix": "npm-check-updates --target minor -u",
     "prepack": "npm run build",

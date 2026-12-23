@@ -43,9 +43,12 @@ npm test            # run the test suite once (vitest run)
 npm run dev          # vitest in watch mode
 npm run typecheck    # tsc --noEmit (uses tsconfig.json, includes src + tests)
 npm run lint         # eslint . (flat config, type-aware for **/*.ts)
+npm run lint:fix     # eslint . --fix
 npm run format       # prettier --write . (scoped to code; docs/ is prettier-ignored, see below)
 npm run format:check
 npm run build        # tsc -p tsconfig.build.json -> dist/ (ESM + .d.ts, excludes tests)
+npm run audit        # npm-project-kit's convention checks (also run in CI); tsconfig.json must stay
+                     # plain JSON (no comments), or the kit can't parse it
 ```
 
 Run a single test file: `npx vitest run tests/brep/box.test.ts` (or any other file under

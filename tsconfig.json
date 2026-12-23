@@ -1,27 +1,18 @@
 {
+  "extends": "@lusarz/tsconfig",
   "compilerOptions": {
-    "target": "ES2022",
     "lib": ["ES2022"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
     "outDir": "dist",
-    // examples/ import the package by name, as a user would. Keep the shared config's alias.
     "paths": {
-      "@/*": ["./src/*"],
       "freecad-ts": ["./src/index.ts"]
     }
   },
-  "include": ["src", "tests", "examples", "playground/src/part.ts", "vitest.config.ts"],
-  "extends": "@lusarz/tsconfig"
+  "include": ["src", "tests", "examples", "playground/src/part.ts", "vitest.config.ts"]
 }

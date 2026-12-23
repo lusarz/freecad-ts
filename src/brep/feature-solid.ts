@@ -67,11 +67,6 @@ export function buildFeatureSolid(features: readonly SolidFeature[]): FeatureSol
   return model.build();
 }
 
-/** The volume of the solid a feature sequence leaves (see `buildFeatureSolid`). */
-export function featureSolidVolume(features: readonly SolidFeature[]): number {
-  return buildFeatureSolid(features).volume;
-}
-
 const TOL = MERGE_DISTANCE;
 /** Distance of the probe points from a piece (along it and off its surface). */
 const PROBE = 1e-5;
@@ -497,6 +492,7 @@ class Model {
 
   /** Where feature face `F` crosses cylinder surface `S`: angles of lines along it, heights of
    * circles around it (as breaks for its grid). */
+  // eslint-disable-next-line complexity, max-lines-per-function -- refactoring backlog: split into smaller functions
   private cylinderBreaks(s: CylinderSurface, face: FeatureFace, thetas: number[], heights: number[]): void {
     const f = this.features[face.feature]!;
     const fr = f.frame;
@@ -694,6 +690,7 @@ class Model {
     return above === below ? 0 : below ? 1 : -1;
   }
 
+  // eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
   private planeFaces(si: number): ResultFace[] {
     const s = this.surfaces[si] as PlaneSurface;
     const curves: PathSegment[] = [];
@@ -801,6 +798,7 @@ class Model {
     return result;
   }
 
+  // eslint-disable-next-line complexity, max-lines-per-function -- refactoring backlog: split into smaller functions
   private cylinderFaces(si: number): ResultFace[] {
     const s = this.surfaces[si] as CylinderSurface;
     const thetas: number[] = [];
@@ -1298,6 +1296,7 @@ interface Edge3 {
 }
 
 /** Turns per-face wires of curves into a shared-edge shell and writes it. */
+// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 function assemble(faces: readonly ResultFace[]): FeatureSolid {
   // Vertices.
   const points: Vector3[] = [];
@@ -1495,6 +1494,7 @@ function assemble(faces: readonly ResultFace[]): FeatureSolid {
  * Rejoins edges split at a vertex where nothing else meets: a vertex with exactly two edge ends,
  * on the same line or circle. Done after matching, so both faces along the edges change alike.
  */
+// eslint-disable-next-line complexity, max-lines-per-function -- refactoring backlog: split into smaller functions
 function mergeEdges(points: readonly Vector3[], edges: Edge3[], wires: SolidEdgeUse[][][]): void {
   const ends = (): Map<number, number[]> => {
     const map = new Map<number, number[]>();

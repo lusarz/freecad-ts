@@ -97,6 +97,7 @@ function sameIntervals(a: Intervals, b: Intervals): boolean {
 }
 
 /** Builds the containment tree and each region's material, checking the model's rules. */
+// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
   if (!(prism.top - prism.bottom > EPSILON)) {
     throw new RangeError(`Prism height must be positive (bottom ${prism.bottom}, top ${prism.top})`);
@@ -259,6 +260,7 @@ export function cutPrismVolume(prism: CutPrism): number {
  * clockwise, an inward wall the reverse; the cap on the other side of each rim uses it the
  * opposite way. `buildSolidBrep` re-checks that every edge is used once in each direction.
  */
+// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildCutPrismBrep(prism: CutPrism): string {
   const { loops, parent, children, material } = analyzeCutPrism(prism);
   const toGlobal = (x: number, y: number, z: number): Vector3 => transformPoint(prism.frame, { x, y, z });
@@ -282,6 +284,7 @@ export function buildCutPrismBrep(prism: CutPrism): string {
 
   /** Adds loop i's wall between heights lo and hi (facing out of the loop, or into it), and
    * records its two rims. */
+  // eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
   const addBand = (i: number, lo: number, hi: number, outward: boolean): void => {
     const loop = loops[i]!;
     if (loop.kind === 'circle') {

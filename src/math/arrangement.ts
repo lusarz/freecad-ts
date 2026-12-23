@@ -129,6 +129,7 @@ export function segmentMidpoint(s: PathSegment): { point: Vector2; tangent: Vect
  * contact, giving edges that meet only at their end vertices. Identical edges from overlapping
  * curves are kept once; degenerate curves are dropped.
  */
+// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildArrangement(curves: readonly PathSegment[]): Arrangement {
   const usable = curves
     .map((c) => (c.kind === 'arc' ? counterClockwiseArc(c) : c))

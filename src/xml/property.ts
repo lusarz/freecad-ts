@@ -75,6 +75,7 @@ export interface PropertyField {
 }
 
 /** Renders one `<Property name="..." type="...">...</Property>` element at the given indent. */
+// eslint-disable-next-line complexity -- one case per PropertyValue variant
 export function renderProperty(field: PropertyField, indent: string): string {
   const { name, value } = field;
   const statusAttr = field.status !== undefined ? ` status="${field.status}"` : '';

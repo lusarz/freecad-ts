@@ -33,5 +33,15 @@ export default tseslint.config(
       'n/no-sync': 'off',
     },
   },
+  {
+    // Size limits, so functions stay small enough to read and test. Functions already over them
+    // carry an eslint-disable comment: that list is the refactoring backlog, and new code can't
+    // add to it unnoticed.
+    files: ['src/**/*.ts'],
+    rules: {
+      complexity: ['error', 15],
+      'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
+    },
+  },
   eslintConfigPrettier,
 );

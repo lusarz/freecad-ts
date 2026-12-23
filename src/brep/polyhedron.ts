@@ -28,6 +28,7 @@ export interface PolyhedronFace {
  *
  * Coordinates are used as given (one identity `Locations` entry), like `prism.ts`.
  */
+// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildPolyhedronBrep(vertices: readonly Vector3[], faces: readonly PolyhedronFace[]): string {
   // --- Faces' planes and oriented loops ---
   const planes = faces.map((face, f) => {

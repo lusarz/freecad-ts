@@ -28,7 +28,10 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      - run: npm test
+      # Fails if coverage drops below vitest.config.ts's thresholds.
+      - run: npm run test:coverage
+      # Unused files, exports and dependencies.
+      - run: npm run knip
       - run: npm run build
 
       # Checks the repo against npm-project-kit's conventions (shared configs, scripts, CI files).

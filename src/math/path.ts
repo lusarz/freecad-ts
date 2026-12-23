@@ -174,6 +174,7 @@ export function segmentContacts(s: PathSegment, t: PathSegment): Vector2[] | 'ov
  * zero-length segment, arcs less than a full turn, no segment touching any other except its
  * neighbours at their shared point, non-zero area), or `undefined` if it is.
  */
+// eslint-disable-next-line complexity -- refactoring backlog: split into smaller functions
 export function simplePathProblem(segments: readonly PathSegment[]): string | undefined {
   const n = segments.length;
   if (n < 2) return `has ${n} segment(s), needs at least 2`;

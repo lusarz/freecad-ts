@@ -97,6 +97,7 @@ const TWO_PI = 2 * Math.PI;
  * closed, consistently oriented shell); every edge lies on the surfaces of the faces using it,
  * with the circle/cylinder parameterizations agreeing; a line on a cylinder is a seam.
  */
+// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildSolidBrep(
   vertices: readonly Vector3[],
   edges: readonly SolidEdge[],

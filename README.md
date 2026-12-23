@@ -95,3 +95,7 @@ Start with [`docs/README.md`](./docs/README.md) — it indexes the format resear
 (container structure, `Document.xml`/`GuiDocument.xml` schema, property serialization, the BRep
 geometry format) and links to real sample `.FCStd` files under [`docs/samples/`](./docs/samples)
 used as ground truth.
+
+## License
+
+[Apache-2.0](./LICENSE) © 2026 Lukasz Usarz — see also [`NOTICE`](./NOTICE).

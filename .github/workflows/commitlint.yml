@@ -13,7 +13,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: lusarz/shared-workflows/.github/actions/setup-node-npm@main
+      # Inlined from lusarz/shared-workflows (private, so a public repo can't use it). The
+      # @lusarz scope is mapped to GitHub Packages for the private config devDependencies.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.10.0
+          registry-url: https://npm.pkg.github.com
+          scope: "@lusarz"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
 
       - name: Validate commit messages
         env:

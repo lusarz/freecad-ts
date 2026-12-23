@@ -15,7 +15,7 @@ jobs:
       # @lusarz scope is mapped to GitHub Packages for the private config devDependencies.
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.10.0
+          node-version: 24
           registry-url: https://npm.pkg.github.com
           scope: "@lusarz"
           cache: npm

@@ -24,6 +24,15 @@ updates:
       # ("engines": ">=20") lack, so stay on the current major.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # semantic-release 26 is a rewrite on @semantic-release/core; the git 12 and exec 8 plugins
+      # target that core, and all three need Node 26.13+. Upgrade them together, by hand, with
+      # Node 26 in the workflows and a watched release; until then, majors would break releases.
+      - dependency-name: "semantic-release"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@semantic-release/git"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@semantic-release/exec"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

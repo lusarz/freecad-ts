@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { FreeCADDocument } from '../src/document/document.js';
 
 /** The library must bundle for the browser: no Node built-ins outside the `#fs` mapping that
  * saveFCStd uses (see "imports" in package.json). */
@@ -32,5 +33,10 @@ describe('browser bundle', () => {
     expect(bytes[0]).toBe(0x50); // a zip starts with "PK"
     expect(bytes[1]).toBe(0x4b);
     await expect(lib.saveFCStd(doc, 'x.FCStd')).rejects.toThrow('document.toArchive()');
+  });
+
+  it('types toArchive() so the bytes can go straight into a Blob', () => {
+    // BlobPart rejects Uint8Array<ArrayBufferLike> (it might be a SharedArrayBuffer view).
+    expectTypeOf(new FreeCADDocument().toArchive()).toEqualTypeOf<Uint8Array<ArrayBuffer>>();
   });
 });

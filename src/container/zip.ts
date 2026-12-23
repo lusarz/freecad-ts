@@ -9,7 +9,9 @@ import { strToU8, zipSync } from 'fflate';
  * byte-level fidelity detail is intentionally not reproduced (it's cosmetic — see
  * docs/fcstd-container-format.md).
  */
-export function buildFCStdArchive(entries: ReadonlyMap<string, string>): Uint8Array {
+export function buildFCStdArchive(entries: ReadonlyMap<string, string>): Uint8Array<ArrayBuffer> {
+  // Typed precisely (not plain Uint8Array) so callers can pass the bytes to `new Blob([...])`:
+  // BlobPart rejects Uint8Array<ArrayBufferLike>, which might be a SharedArrayBuffer view.
   const zippable: Record<string, Uint8Array> = {};
   for (const [path, content] of entries) {
     zippable[path] = strToU8(content);

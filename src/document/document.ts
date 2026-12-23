@@ -130,8 +130,9 @@ export class FreeCADDocument {
     return files;
   }
 
-  /** Assembles the complete `.FCStd` archive (a zip) as bytes, ready to write to disk. */
-  toArchive(): Uint8Array {
+  /** Assembles the complete `.FCStd` archive (a zip) as bytes, ready to write to disk — or, in a
+   * browser, to wrap in a `Blob` (`new Blob([doc.toArchive()])`) for download. */
+  toArchive(): Uint8Array<ArrayBuffer> {
     return buildFCStdArchive(this.toFiles());
   }
 

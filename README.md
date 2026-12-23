@@ -1,5 +1,8 @@
 # freecad-ts
 
+[![npm](https://img.shields.io/npm/v/freecad-ts)](https://www.npmjs.com/package/freecad-ts)
+[![license](https://img.shields.io/npm/l/freecad-ts)](./LICENSE)
+
 A TypeScript library for writing `.FCStd` files that [FreeCAD](https://www.freecad.org/) can open
 natively — not just a neutral-format exporter (STEP/IGES), but a writer of FreeCAD's own
 zip+XML project format.
@@ -15,6 +18,16 @@ solids, expected volumes, and FreeCAD's recompute agrees with the stored geometr
 (`tests/freecad-open.test.ts`, which runs when `freecadcmd` is installed). No other object type
 exists yet, there's no `GuiDocument.xml`/view-state support, and the FreeCAD GUI has only been
 checked by hand — see [`docs/implementation-strategy.md`](./docs/implementation-strategy.md).
+
+## Installation
+
+```sh
+npm install freecad-ts
+```
+
+Requires Node.js 20 or newer. The package is ESM-only and ships its own TypeScript types.
+
+## Usage
 
 ```ts
 import { FreeCADDocument, rotationFromAxisAngle, saveFCStd } from 'freecad-ts';
@@ -78,6 +91,11 @@ await saveFCStd(doc, 'my-part.FCStd');
 ```
 
 ## Development
+
+The dev tooling (ESLint, Prettier and TypeScript configs) comes from private `@lusarz/*` packages
+on GitHub Packages, so `npm install` in a fresh clone fails without access to them. Outside
+contributions aren't set up yet — bug reports and feature requests are welcome as
+[issues](https://github.com/lusarz/freecad-ts/issues).
 
 ```sh
 npm install

@@ -1,5 +1,5 @@
 {
-  "name": "@lusarz/freecad-ts",
+  "name": "freecad-ts",
   "version": "0.7.0",
   "description": "TypeScript library for writing .FCStd files compatible with FreeCAD",
   "homepage": "https://github.com/lusarz/freecad-ts#readme",
@@ -64,6 +64,6 @@
     "node": ">=20"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "registry": "https://registry.npmjs.org"
   }
 }

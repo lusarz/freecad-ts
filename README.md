@@ -17,7 +17,7 @@ exists yet, there's no `GuiDocument.xml`/view-state support, and the FreeCAD GUI
 checked by hand — see [`docs/implementation-strategy.md`](./docs/implementation-strategy.md).
 
 ```ts
-import { FreeCADDocument, rotationFromAxisAngle, saveFCStd } from '@lusarz/freecad-ts';
+import { FreeCADDocument, rotationFromAxisAngle, saveFCStd } from 'freecad-ts';
 
 const doc = new FreeCADDocument({ label: 'My Part' });
 

@@ -13,9 +13,10 @@ and unzipped for inspection — nothing here was hand-edited.
 
 License: `EngineBlock.FCStd` and `draft_test_objects.FCStd` are official FreeCAD example files,
 distributed with FreeCAD itself (LGPL-2.1-or-later project; example data files generally under a
-permissive/CC license per FreeCAD's own conventions). `Test.FCStd` is a public sample file from a
-third-party GitHub repo — treat it as "for format-research reference," not as licensed content to
-redistribute further.
+permissive/CC license per FreeCAD's own conventions). `Test.FCStd` is from
+[alanscodelog/freecad-useful-panel](https://github.com/alanscodelog/freecad-useful-panel), which is
+licensed LGPL-2.1; it is redistributed here unmodified under that license, for format-research and
+test-fixture use. None of these files are part of the published npm package (only `dist/` is).
 
 These are also useful later as **round-trip test fixtures** (open with a real FreeCAD, or at
 least re-parse with this library, to check a reader implementation) even though they weren't used

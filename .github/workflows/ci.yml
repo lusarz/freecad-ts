@@ -9,7 +9,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Inlined from lusarz/shared-workflows (private, so a public repo can't use it). The
       # @lusarz scope is mapped to GitHub Packages for the private config devDependencies.

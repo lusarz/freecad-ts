@@ -2,6 +2,14 @@
   "name": "freecad-ts",
   "version": "0.7.0",
   "description": "TypeScript library for writing .FCStd files compatible with FreeCAD",
+  "keywords": [
+    "freecad",
+    "fcstd",
+    "cad",
+    "brep",
+    "3d",
+    "typescript"
+  ],
   "homepage": "https://github.com/lusarz/freecad-ts#readme",
   "bugs": {
     "url": "https://github.com/lusarz/freecad-ts/issues"

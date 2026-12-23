@@ -20,6 +20,13 @@
   },
   "license": "Apache-2.0",
   "type": "module",
+  "imports": {
+    "#fs": {
+      "types": "./browser/fs.d.ts",
+      "node": "fs/promises",
+      "default": "./browser/fs.js"
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -30,6 +37,7 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "browser",
     "NOTICE"
   ],
   "scripts": {
@@ -60,6 +68,7 @@
     "@semantic-release/exec": "^7.1.0",
     "@semantic-release/git": "^11.0.1",
     "@types/node": "^22.10.2",
+    "esbuild": "^0.28.2",
     "eslint": "^10.1.8",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",

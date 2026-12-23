@@ -15,7 +15,7 @@ keep editing in FreeCAD, not a mesh or a STEP export.
   geometry (STL, STEP). freecad-ts writes FreeCAD's own project format, so the result is a
   parametric model you can open, inspect and change by hand.
 - **Plain TypeScript, no geometry kernel.** No WASM, no native code, one small runtime
-  dependency. Generate parts from scripts, build tools or tests.
+  dependency, about 32 KB gzipped. Generate parts from scripts, build tools, tests or a web page.
 - **Checked against FreeCAD itself.** The test suite opens generated files in FreeCAD 1.1.4, has
   FreeCAD rebuild every feature from its sketch, and requires the result to match the stored
   geometry exactly.
@@ -26,7 +26,13 @@ keep editing in FreeCAD, not a mesh or a STEP export.
 npm install freecad-ts
 ```
 
-Requires Node.js 20 or newer. The package is ESM-only and ships its own TypeScript types.
+Works in Node.js 20 or newer and in browsers (through any bundler). The package is ESM-only and
+ships its own TypeScript types. `saveFCStd()` writes to disk, so it is Node-only; in a browser,
+`doc.toArchive()` gives you the file's bytes:
+
+```ts
+const blob = new Blob([doc.toArchive()], { type: 'application/zip' });
+```
 
 ## Quick start
 

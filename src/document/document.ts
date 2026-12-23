@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { buildBoxBrep } from '../brep/box.js';
 import { buildFCStdArchive } from '../container/zip.js';
 import { IDENTITY_PLACEMENT, type Placement } from '../math/placement.js';
@@ -53,7 +52,9 @@ export class FreeCADDocument {
   constructor(options: FreeCADDocumentOptions = {}) {
     this.metadata = {
       label: options.label ?? 'Unnamed',
-      uid: randomUUID(),
+      // The global Web Crypto API (Node 19+ and every browser), not node:crypto, so the library
+      // bundles for the browser.
+      uid: crypto.randomUUID(),
       createdBy: options.createdBy ?? '',
       creationDate: new Date().toISOString(),
     };

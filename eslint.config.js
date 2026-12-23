@@ -4,7 +4,9 @@ import tseslint from 'typescript-eslint';
 import eslintConfigPrettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'coverage/**', 'node_modules/**'] },
+  // playground/ is a standalone project (its own package.json and tsconfig) that installs
+  // freecad-ts from npm; tests/playground.test.ts and the typecheck cover its part.ts.
+  { ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'playground/**'] },
   ...lusarzConfig,
   {
     files: ['**/*.ts'],

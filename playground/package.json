@@ -1,0 +1,18 @@
+{
+  "name": "freecad-ts-playground",
+  "private": true,
+  "description": "Edit src/part.ts and download the part as a FreeCAD .FCStd file",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "freecad-ts": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.0",
+    "vite": "^8.4.5"
+  }
+}

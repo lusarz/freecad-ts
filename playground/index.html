@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>freecad-ts playground</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 id="title">Building…</h1>
+        <p id="status"></p>
+      </header>
+      <a id="download" class="button" hidden>Download .FCStd</a>
+      <p id="hint" class="hint" hidden>Nothing downloaded? Open this preview in a new tab and try again.</p>
+      <section id="tree" aria-label="Model tree"></section>
+      <pre id="error" hidden></pre>
+      <footer>
+        Edit <code>src/part.ts</code>: this page rebuilds the part on every save. Open the file in
+        <a href="https://www.freecad.org/" target="_blank" rel="noopener">FreeCAD</a> to keep editing it there. Library
+        docs: <a href="https://github.com/lusarz/freecad-ts" target="_blank" rel="noopener">freecad-ts</a>.
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

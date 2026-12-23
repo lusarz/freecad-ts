@@ -9,3 +9,5 @@ coverage/
 .idea/
 tmp/
 examples/output/
+# The playground always installs the latest freecad-ts from npm
+playground/package-lock.json

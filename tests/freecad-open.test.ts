@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { FreeCADDocument } from '../src/document/document.js';
 import { rotationFromAxisAngle } from '../src/math/quaternion.js';
 import { saveFCStd } from '../src/save.js';
+import { build as playgroundPart } from '../playground/src/part.js';
 import { EXAMPLES } from './examples.js';
 
 /**
@@ -822,7 +823,7 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
     }
   }, 180_000);
 
-  it.each(EXAMPLES)(
+  it.each([...EXAMPLES, ['../playground/src/part.ts', playgroundPart] as const])(
     'opens examples/%s with every stored solid matching its rebuild',
     async (_name, build) => {
       const result = await openInFreecad(build());

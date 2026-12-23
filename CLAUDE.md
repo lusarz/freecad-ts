@@ -131,6 +131,12 @@ at runtime, `npm run examples`, Node self-references the built `dist/`). `tests/
 them (a test checks the list matches the folder), and `tests/freecad-open.test.ts` opens every one
 in FreeCAD — add a new example to that list, and keep the README's examples table in step.
 
+`playground/` is the "Open in StackBlitz" demo: a standalone Vite project (own `package.json`,
+`tsconfig.json`, `.stackblitzrc`) that installs `freecad-ts@latest` from npm — never the repo's
+source — so it shows what users get. ESLint ignores it; its `src/part.ts` is in the root typecheck,
+`tests/playground.test.ts` builds it and `tests/freecad-open.test.ts` opens it in FreeCAD. Its
+`src/main.ts` (the preview page) is only checked by `npx tsc -p playground` after `npm install` there.
+
 `docs/samples/` holds real `.FCStd` files (one third-party, two official FreeCAD examples, two written by FreeCAD 1.1.4 from `circles.py`/`arcs.py`) used as
 ground truth during research — and, now, as test fixtures (`tests/brep/box.test.ts` unzips
 `EngineBlock.FCStd` directly and compares against it) — plus one pre-extracted

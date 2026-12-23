@@ -28,10 +28,45 @@ export interface PolyhedronFace {
  *
  * Coordinates are used as given (one identity `Locations` entry), like `prism.ts`.
  */
-// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildPolyhedronBrep(vertices: readonly Vector3[], faces: readonly PolyhedronFace[]): string {
-  // --- Faces' planes and oriented loops ---
-  const planes = faces.map((face, f) => {
+  const planes = facePlanes(vertices, faces);
+  const orientedLoops = orientLoops(vertices, faces, planes);
+  const edges = sharedEdges(orientedLoops);
+
+  // --- Records (written by solid.ts) ---
+  const edgeList = [...edges.values()];
+  const edgeIndex = new Map([...edges.keys()].map((key, i) => [key, i]));
+  return buildSolidBrep(
+    vertices,
+    edgeList.map((edge) => ({ kind: 'line', start: edge.start, end: edge.end })),
+    orientedLoops.map((loops, f) => ({
+      surface: {
+        kind: 'plane',
+        origin: planes[f]!.origin,
+        normal: planes[f]!.normal,
+        xDir: planes[f]!.uDir,
+      },
+      wires: loops.map((loop) =>
+        loop.map((start, i) => {
+          const e = edgeIndex.get(edgeKey(start, loop[(i + 1) % loop.length]!))!;
+          return { edge: e, forward: edgeList[e]!.start === start };
+        }),
+      ),
+    })),
+  );
+}
+
+/** A face's plane: a point on it, the outward normal and in-plane axes. */
+interface FacePlane {
+  readonly origin: Vector3;
+  readonly normal: Vector3;
+  readonly uDir: Vector3;
+  readonly vDir: Vector3;
+}
+
+/** Each face's plane, checking every vertex of its loops lies on it. */
+function facePlanes(vertices: readonly Vector3[], faces: readonly PolyhedronFace[]): FacePlane[] {
+  return faces.map((face, f) => {
     const outer = face.loops[0];
     if (!outer || outer.length < 3) throw new RangeError(`Face ${f} has no outer loop`);
     const normal = normalize(face.normal);
@@ -48,7 +83,15 @@ export function buildPolyhedronBrep(vertices: readonly Vector3[], faces: readonl
     }
     return { origin, normal, uDir, vDir };
   });
-  const orientedLoops = faces.map((face, f) =>
+}
+
+/** Each face's loops, the outer one counter-clockwise about its normal and holes clockwise. */
+function orientLoops(
+  vertices: readonly Vector3[],
+  faces: readonly PolyhedronFace[],
+  planes: readonly FacePlane[],
+): (readonly number[])[][] {
+  return faces.map((face, f) =>
     face.loops.map((loop, l) => {
       const { origin, uDir, vDir } = planes[f]!;
       const projected = loop.map((i) => {
@@ -64,19 +107,27 @@ export function buildPolyhedronBrep(vertices: readonly Vector3[], faces: readonl
       return area > 0 === wantCounterClockwise ? loop : [...loop].reverse();
     }),
   );
+}
 
-  // --- Shared edges, keyed by vertex pair; check closed + consistently oriented ---
-  interface EdgeUse {
-    readonly start: number;
-    readonly end: number;
-    readonly faces: number[];
-  }
-  const edges = new Map<string, EdgeUse>();
+function edgeKey(start: number, end: number): string {
+  return start < end ? `${start}-${end}` : `${end}-${start}`;
+}
+
+/** An edge shared by two faces, stored in its first face's direction. */
+interface SharedEdge {
+  readonly start: number;
+  readonly end: number;
+  readonly faces: number[];
+}
+
+/** The edges, keyed by vertex pair, checking the shell is closed and consistently oriented. */
+function sharedEdges(orientedLoops: readonly (readonly (readonly number[])[])[]): Map<string, SharedEdge> {
+  const edges = new Map<string, SharedEdge>();
   orientedLoops.forEach((loops, f) => {
     for (const loop of loops) {
       loop.forEach((start, i) => {
         const end = loop[(i + 1) % loop.length]!;
-        const key = start < end ? `${start}-${end}` : `${end}-${start}`;
+        const key = edgeKey(start, end);
         const existing = edges.get(key);
         if (!existing) {
           edges.set(key, { start, end, faces: [f] });
@@ -96,27 +147,5 @@ export function buildPolyhedronBrep(vertices: readonly Vector3[], faces: readonl
       throw new RangeError(`Edge ${key} borders ${edge.faces.length} face(s); the solid isn't closed`);
     }
   }
-
-  // --- Records (written by solid.ts) ---
-  const edgeList = [...edges.values()];
-  const edgeIndex = new Map([...edges.keys()].map((key, i) => [key, i]));
-  return buildSolidBrep(
-    vertices,
-    edgeList.map((edge) => ({ kind: 'line', start: edge.start, end: edge.end })),
-    orientedLoops.map((loops, f) => ({
-      surface: {
-        kind: 'plane',
-        origin: planes[f]!.origin,
-        normal: planes[f]!.normal,
-        xDir: planes[f]!.uDir,
-      },
-      wires: loops.map((loop) =>
-        loop.map((start, i) => {
-          const end = loop[(i + 1) % loop.length]!;
-          const e = edgeIndex.get(start < end ? `${start}-${end}` : `${end}-${start}`)!;
-          return { edge: e, forward: edgeList[e]!.start === start };
-        }),
-      ),
-    })),
-  );
+  return edges;
 }

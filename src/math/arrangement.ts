@@ -129,7 +129,6 @@ export function segmentMidpoint(s: PathSegment): { point: Vector2; tangent: Vect
  * contact, giving edges that meet only at their end vertices. Identical edges from overlapping
  * curves are kept once; degenerate curves are dropped.
  */
-// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildArrangement(curves: readonly PathSegment[]): Arrangement {
   const usable = curves
     .map((c) => (c.kind === 'arc' ? counterClockwiseArc(c) : c))
@@ -138,7 +137,15 @@ export function buildArrangement(curves: readonly PathSegment[]): Arrangement {
         ? segmentLength(c) > MERGE_DISTANCE
         : c.radius > MERGE_DISTANCE && segmentLength(c) > MERGE_DISTANCE,
     );
+  const bounds = usable.map(segmentBounds);
+  const pool = contactPoints(usable, bounds);
+  const edges = new EdgeSet();
+  usable.forEach((c, ci) => splitCurve(c, pointsOn(c, bounds[ci]!, pool), pool, edges));
+  return { vertices: pool.points, edges: edges.edges };
+}
 
+/** The curves' end points and every point where two of them meet. */
+function contactPoints(usable: readonly PathSegment[], bounds: readonly Bounds[]): PointPool {
   const pool = new PointPool();
   for (const c of usable) {
     if (!isFullCircle(c)) {
@@ -146,7 +153,6 @@ export function buildArrangement(curves: readonly PathSegment[]): Arrangement {
       pool.add(segmentEnd(c));
     }
   }
-  const bounds = usable.map(segmentBounds);
   for (let i = 0; i < usable.length; i++) {
     for (let j = i + 1; j < usable.length; j++) {
       if (!boundsOverlap(bounds[i]!, bounds[j]!)) continue;
@@ -166,12 +172,17 @@ export function buildArrangement(curves: readonly PathSegment[]): Arrangement {
       }
     }
   }
+  return pool;
+}
 
-  const edges: ArrangementEdge[] = [];
-  const seen = new Map<string, ArrangementEdge[]>();
-  const addEdge = (edge: ArrangementEdge): void => {
+/** Edges, keeping one of any that coincide (from overlapping curves). */
+class EdgeSet {
+  readonly edges: ArrangementEdge[] = [];
+  private readonly seen = new Map<string, ArrangementEdge[]>();
+
+  add(edge: ArrangementEdge): void {
     const key = `${Math.min(edge.start, edge.end)},${Math.max(edge.start, edge.end)},${edge.segment.kind}`;
-    const list = seen.get(key) ?? [];
+    const list = this.seen.get(key) ?? [];
     const mid = segmentMidpoint(edge.segment).point;
     if (
       list.some((other) => {
@@ -182,57 +193,57 @@ export function buildArrangement(curves: readonly PathSegment[]): Arrangement {
       return;
     }
     list.push(edge);
-    seen.set(key, list);
-    edges.push(edge);
-  };
+    this.seen.set(key, list);
+    this.edges.push(edge);
+  }
+}
 
-  usable.forEach((c, ci) => {
-    const box = bounds[ci]!;
-    const onIt: { t: number; v: number }[] = [];
-    pool.points.forEach((p, v) => {
-      if (p.x < box.minX - 1e-6 || p.x > box.maxX + 1e-6 || p.y < box.minY - 1e-6 || p.y > box.maxY + 1e-6) return;
-      const t = parameterOn(c, p);
-      if (t !== undefined) onIt.push({ t, v });
-    });
-    onIt.sort((a, b) => a.t - b.t);
-    if (c.kind === 'line') {
-      for (let k = 0; k + 1 < onIt.length; k++) {
-        const [a, b] = [onIt[k]!, onIt[k + 1]!];
-        if (a.v === b.v) continue;
-        addEdge({
-          start: a.v,
-          end: b.v,
-          segment: { kind: 'line', start: pool.points[a.v]!, end: pool.points[b.v]! },
-        });
-      }
-      return;
-    }
-    if (isFullCircle(c)) {
-      if (onIt.length === 0) onIt.push({ t: c.from, v: pool.add(arcPoint(c.center, c.radius, c.from)) });
-      const distinct = onIt.filter((p, k) => k === 0 || p.v !== onIt[k - 1]!.v);
-      if (distinct.length > 1 && distinct.at(-1)!.v === distinct[0]!.v) distinct.pop();
-      distinct.forEach((p, k) => {
-        const next = distinct[(k + 1) % distinct.length]!;
-        const to = k + 1 < distinct.length ? next.t : distinct[0]!.t + TWO_PI;
-        addEdge({
-          start: p.v,
-          end: next.v,
-          segment: { kind: 'arc', center: c.center, radius: c.radius, from: p.t, to },
-        });
-      });
-      return;
-    }
+/** The pool points on curve `c` (within its bounding `box`), by parameter along it. */
+function pointsOn(c: PathSegment, box: Bounds, pool: PointPool): { t: number; v: number }[] {
+  const onIt: { t: number; v: number }[] = [];
+  pool.points.forEach((p, v) => {
+    if (p.x < box.minX - 1e-6 || p.x > box.maxX + 1e-6 || p.y < box.minY - 1e-6 || p.y > box.maxY + 1e-6) return;
+    const t = parameterOn(c, p);
+    if (t !== undefined) onIt.push({ t, v });
+  });
+  return onIt.sort((a, b) => a.t - b.t);
+}
+
+/** Adds the edges curve `c` splits into at the points `onIt` (sorted by parameter). A full circle
+ * with none gets one vertex, at its start. */
+function splitCurve(c: PathSegment, onIt: { t: number; v: number }[], pool: PointPool, edges: EdgeSet): void {
+  if (c.kind === 'line') {
     for (let k = 0; k + 1 < onIt.length; k++) {
       const [a, b] = [onIt[k]!, onIt[k + 1]!];
-      if (a.v === b.v || (b.t - a.t) * c.radius <= MERGE_DISTANCE) continue;
-      addEdge({
-        start: a.v,
-        end: b.v,
-        segment: { kind: 'arc', center: c.center, radius: c.radius, from: a.t, to: b.t },
-      });
+      if (a.v === b.v) continue;
+      edges.add({ start: a.v, end: b.v, segment: { kind: 'line', start: pool.points[a.v]!, end: pool.points[b.v]! } });
     }
-  });
-  return { vertices: pool.points, edges };
+    return;
+  }
+  if (isFullCircle(c)) {
+    if (onIt.length === 0) onIt.push({ t: c.from, v: pool.add(arcPoint(c.center, c.radius, c.from)) });
+    const distinct = onIt.filter((p, k) => k === 0 || p.v !== onIt[k - 1]!.v);
+    if (distinct.length > 1 && distinct.at(-1)!.v === distinct[0]!.v) distinct.pop();
+    distinct.forEach((p, k) => {
+      const next = distinct[(k + 1) % distinct.length]!;
+      const to = k + 1 < distinct.length ? next.t : distinct[0]!.t + TWO_PI;
+      edges.add({
+        start: p.v,
+        end: next.v,
+        segment: { kind: 'arc', center: c.center, radius: c.radius, from: p.t, to },
+      });
+    });
+    return;
+  }
+  for (let k = 0; k + 1 < onIt.length; k++) {
+    const [a, b] = [onIt[k]!, onIt[k + 1]!];
+    if (a.v === b.v || (b.t - a.t) * c.radius <= MERGE_DISTANCE) continue;
+    edges.add({
+      start: a.v,
+      end: b.v,
+      segment: { kind: 'arc', center: c.center, radius: c.radius, from: a.t, to: b.t },
+    });
+  }
 }
 
 interface Bounds {

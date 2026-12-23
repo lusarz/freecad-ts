@@ -174,24 +174,38 @@ export function segmentContacts(s: PathSegment, t: PathSegment): Vector2[] | 'ov
  * zero-length segment, arcs less than a full turn, no segment touching any other except its
  * neighbours at their shared point, non-zero area), or `undefined` if it is.
  */
-// eslint-disable-next-line complexity -- refactoring backlog: split into smaller functions
 export function simplePathProblem(segments: readonly PathSegment[]): string | undefined {
   const n = segments.length;
   if (n < 2) return `has ${n} segment(s), needs at least 2`;
   for (let i = 0; i < n; i++) {
-    const s = segments[i]!;
-    if (s.kind === 'arc') {
-      const sweep = Math.abs(s.to - s.from);
-      if (!(s.radius > EPSILON)) return `segment ${i} has a non-positive radius`;
-      if (!(sweep * s.radius > EPSILON) || sweep >= TWO_PI - EPSILON) {
-        return `segment ${i} is an arc of zero length or a full turn`;
-      }
-    } else if (near(s.start, s.end)) return `segment ${i} has zero length`;
-    if (!near(segmentEnd(s), segmentStart(segments[(i + 1) % n]!))) {
-      return `segment ${i} doesn't end where segment ${(i + 1) % n} starts`;
-    }
+    const problem = segmentProblem(segments, i);
+    if (problem) return problem;
   }
   if (Math.abs(pathSignedArea(segments)) <= EPSILON) return 'has zero area';
+  return contactProblem(segments);
+}
+
+/** Why segment i isn't a proper piece of a closed path: zero-length, a full-turn arc, or not
+ * ending where the next one starts. */
+function segmentProblem(segments: readonly PathSegment[], i: number): string | undefined {
+  const s = segments[i]!;
+  const next = (i + 1) % segments.length;
+  if (s.kind === 'arc') {
+    const sweep = Math.abs(s.to - s.from);
+    if (!(s.radius > EPSILON)) return `segment ${i} has a non-positive radius`;
+    if (!(sweep * s.radius > EPSILON) || sweep >= TWO_PI - EPSILON) {
+      return `segment ${i} is an arc of zero length or a full turn`;
+    }
+  } else if (near(s.start, s.end)) return `segment ${i} has zero length`;
+  if (!near(segmentEnd(s), segmentStart(segments[next]!))) {
+    return `segment ${i} doesn't end where segment ${next} starts`;
+  }
+  return undefined;
+}
+
+/** Why two segments meet other than as neighbours at their shared point, if they do. */
+function contactProblem(segments: readonly PathSegment[]): string | undefined {
+  const n = segments.length;
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       const contacts = segmentContacts(segments[i]!, segments[j]!);

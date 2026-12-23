@@ -34,9 +34,8 @@ export default tseslint.config(
     },
   },
   {
-    // Size limits, so functions stay small enough to read and test. Functions already over them
-    // carry an eslint-disable comment: that list is the refactoring backlog, and new code can't
-    // add to it unnoticed.
+    // Size limits, so functions stay small enough to read and test: split a function rather
+    // than disabling them.
     files: ['src/**/*.ts'],
     rules: {
       complexity: ['error', 15],

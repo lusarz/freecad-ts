@@ -43,10 +43,12 @@ npm test            # run the test suite once (vitest run)
 npm run dev          # vitest in watch mode
 npm run test:coverage # tests + coverage; fails below vitest.config.ts's thresholds (CI runs this)
 npm run knip         # unused files, exports and dependencies (CI runs this)
+npm run golden:record # before a refactor: record every geometry output of the suite (.golden/)
+npm run golden:check  # after: fails unless every output is byte-identical (tests/golden/)
 npm run typecheck    # tsc --noEmit (uses tsconfig.json, includes src + tests)
 npm run lint         # eslint . (flat config, type-aware for **/*.ts); src/ also has complexity
-                     # (15) and function-length (80) limits, existing exceptions carry a
-                     # commented eslint-disable: that's the refactoring backlog, don't add to it
+                     # (15) and function-length (80) limits; split a function rather than
+                     # disabling them (the one exception, renderProperty's switch, says why)
 npm run lint:fix     # eslint . --fix
 npm run format       # prettier --write . (scoped to code; docs/ is prettier-ignored, see below)
 npm run format:check

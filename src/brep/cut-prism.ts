@@ -1,5 +1,5 @@
 import { transformDirection, transformPoint, type Placement } from '../math/placement.js';
-import { segmentStart } from '../math/path.js';
+import { segmentStart, type PathSegment } from '../math/path.js';
 import {
   loopArea,
   loopSegments,
@@ -97,7 +97,6 @@ function sameIntervals(a: Intervals, b: Intervals): boolean {
 }
 
 /** Builds the containment tree and each region's material, checking the model's rules. */
-// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
   if (!(prism.top - prism.bottom > EPSILON)) {
     throw new RangeError(`Prism height must be positive (bottom ${prism.bottom}, top ${prism.top})`);
@@ -105,127 +104,168 @@ export function analyzeCutPrism(prism: CutPrism): CutPrismRegions {
   if (prism.outer.kind === 'circle' && !(prism.outer.radius > EPSILON)) {
     throw new RangeError('A circle needs a positive radius');
   }
-  const steps = prism.steps;
-  const label = (i: number): string => {
-    const step = steps[i]!;
-    return `${step.kind === 'add' ? 'Pad step' : 'Cut'} ${i} (heights ${step.from}..${step.to})`;
-  };
+  const tree = new RegionTree(prism);
+  tree.checkEveryStepChanges();
+  const material = tree.material();
+  const { loops, nodeOf, parent, children } = tree;
+  return { loops, nodeOf, parent, children, material };
+}
 
-  steps.forEach((step, i) => {
-    if (!loopStrictlyInside(step.loop, prism.outer)) {
-      throw new RangeError(
-        `${label(i)}: its profile must lie strictly inside the solid's outline (touching or ` +
-          "crossing its edge isn't supported)",
-      );
-    }
-  });
-  // Steps on the same loop (e.g. a seat cut into each face) share one node.
-  const loops = [normalizeLoop(prism.outer)];
-  const nodeSteps: number[][] = [[]];
-  const nodeOf = steps.map((step, s) => {
-    let node = loops.findIndex((loop, j) => j > 0 && loopsEqual(loop, step.loop));
-    if (node < 0) {
-      node = loops.push(normalizeLoop(step.loop)) - 1;
-      nodeSteps.push([]);
-    }
-    nodeSteps[node]!.push(s);
-    return node;
-  });
-  const count = loops.length;
-  /** The label of the step behind node i's region (preferring a pad step, else the first). */
-  const nodeLabel = (i: number): string =>
-    label(nodeSteps[i]!.find((s) => steps[s]!.kind === 'add') ?? nodeSteps[i]![0]!);
-  const nodeHasPad = (i: number): boolean => nodeSteps[i]!.some((s) => steps[s]!.kind === 'add');
+/** The outline and the distinct step loops as a containment tree (node 0 is the outline), and
+ * the material each region gets from the steps. */
+class RegionTree {
+  readonly loops: ProfileLoop[];
+  /** The steps on each node's loop. */
+  private readonly nodeSteps: number[][];
+  readonly nodeOf: number[];
+  readonly parent: number[];
+  readonly children: number[][];
+  private readonly steps: readonly PrismStep[];
 
-  // Pairwise: strictly nested or fully apart.
-  const inside: boolean[][] = loops.map(() => loops.map(() => false)); // inside[a][b]: a in b
-  for (let a = 1; a < count; a++) {
-    for (let b = a + 1; b < count; b++) {
-      if (loopStrictlyInside(loops[a]!, loops[b]!)) inside[a]![b] = true;
-      else if (loopStrictlyInside(loops[b]!, loops[a]!)) inside[b]![a] = true;
-      else if (!loopsDisjoint(loops[a]!, loops[b]!)) {
+  constructor(private readonly prism: CutPrism) {
+    this.steps = prism.steps;
+    this.steps.forEach((step, i) => {
+      if (!loopStrictlyInside(step.loop, prism.outer)) {
         throw new RangeError(
-          `Steps ${nodeSteps[a]![0]} and ${nodeSteps[b]![0]} overlap or touch in the sketch ` +
-            'plane; profiles must be the same, fully apart or one strictly inside the other',
+          `${this.label(i)}: its profile must lie strictly inside the solid's outline (touching or ` +
+            "crossing its edge isn't supported)",
         );
       }
-    }
+    });
+    // Steps on the same loop (e.g. a seat cut into each face) share one node.
+    this.loops = [normalizeLoop(prism.outer)];
+    this.nodeSteps = [[]];
+    this.nodeOf = this.steps.map((step, s) => {
+      let node = this.loops.findIndex((loop, j) => j > 0 && loopsEqual(loop, step.loop));
+      if (node < 0) {
+        node = this.loops.push(normalizeLoop(step.loop)) - 1;
+        this.nodeSteps.push([]);
+      }
+      this.nodeSteps[node]!.push(s);
+      return node;
+    });
+    this.parent = this.parents(this.nesting());
+    this.children = this.loops.map((_, i) => this.parent.flatMap((p, c) => (p === i ? [c] : [])));
   }
-  // Parent: the smallest loop strictly around it (the outline if none).
-  const parent = loops.map((_, i) => {
-    if (i === 0) return -1;
-    let best = 0;
-    for (let j = 1; j < count; j++) {
-      if (inside[i]![j] && (best === 0 || loopArea(loops[j]!) < loopArea(loops[best]!))) best = j;
+
+  private label(i: number): string {
+    const step = this.steps[i]!;
+    return `${step.kind === 'add' ? 'Pad step' : 'Cut'} ${i} (heights ${step.from}..${step.to})`;
+  }
+
+  /** The label of the step behind node i's region (preferring a pad step, else the first). */
+  private nodeLabel(i: number): string {
+    return this.label(this.nodeSteps[i]!.find((s) => this.steps[s]!.kind === 'add') ?? this.nodeSteps[i]![0]!);
+  }
+
+  private nodeHasPad(i: number): boolean {
+    return this.nodeSteps[i]!.some((s) => this.steps[s]!.kind === 'add');
+  }
+
+  /** `inside[a][b]`: step loop a lies strictly inside b. Any two must be nested or fully apart. */
+  private nesting(): boolean[][] {
+    const loops = this.loops;
+    const inside: boolean[][] = loops.map(() => loops.map(() => false));
+    for (let a = 1; a < loops.length; a++) {
+      for (let b = a + 1; b < loops.length; b++) {
+        if (loopStrictlyInside(loops[a]!, loops[b]!)) inside[a]![b] = true;
+        else if (loopStrictlyInside(loops[b]!, loops[a]!)) inside[b]![a] = true;
+        else if (!loopsDisjoint(loops[a]!, loops[b]!)) {
+          throw new RangeError(
+            `Steps ${this.nodeSteps[a]![0]} and ${this.nodeSteps[b]![0]} overlap or touch in the sketch ` +
+              'plane; profiles must be the same, fully apart or one strictly inside the other',
+          );
+        }
+      }
     }
-    return best;
-  });
-  const children = loops.map((_, i) => parent.flatMap((p, c) => (p === i ? [c] : [])));
-  const chain = (i: number): Set<number> => {
+    return inside;
+  }
+
+  /** Each loop's parent: the smallest loop strictly around it (the outline if none). */
+  private parents(inside: readonly (readonly boolean[])[]): number[] {
+    const loops = this.loops;
+    return loops.map((_, i) => {
+      if (i === 0) return -1;
+      let best = 0;
+      for (let j = 1; j < loops.length; j++) {
+        if (inside[i]![j] && (best === 0 || loopArea(loops[j]!) < loopArea(loops[best]!))) best = j;
+      }
+      return best;
+    });
+  }
+
+  /** Node i and every node it lies inside. */
+  private chain(i: number): Set<number> {
     const nodes = new Set<number>();
-    for (let k = i; k >= 0; k = parent[k]!) nodes.add(k);
+    for (let k = i; k >= 0; k = this.parent[k]!) nodes.add(k);
     return nodes;
-  };
-  const subtree = (i: number): number[] => {
+  }
+
+  /** Node i and every node inside it. */
+  private subtree(i: number): number[] {
     const nodes = [i];
-    for (let k = 0; k < nodes.length; k++) nodes.push(...children[nodes[k]!]!);
+    for (let k = 0; k < nodes.length; k++) nodes.push(...this.children[nodes[k]!]!);
     return nodes;
-  };
+  }
 
   /** Region i's material after the base pad and every step up to `upTo` (exclusive) except
    * `skip`, applied in order. */
-  const evaluate = (i: number, upTo: number, skip = -1): Intervals => {
-    const around = chain(i);
-    let set: Intervals = [{ lo: prism.bottom, hi: prism.top }];
+  private evaluate(i: number, upTo: number, skip = -1): Intervals {
+    const around = this.chain(i);
+    let set: Intervals = [{ lo: this.prism.bottom, hi: this.prism.top }];
     for (let s = 0; s < upTo; s++) {
-      if (s === skip || !around.has(nodeOf[s]!)) continue;
-      const { from, to } = steps[s]!;
-      set = steps[s]!.kind === 'add' ? union(set, from, to) : subtract(set, from, to);
+      if (s === skip || !around.has(this.nodeOf[s]!)) continue;
+      const { from, to } = this.steps[s]!;
+      set = this.steps[s]!.kind === 'add' ? union(set, from, to) : subtract(set, from, to);
     }
     return set;
-  };
+  }
 
-  // Every step must change something inside its loop.
-  steps.forEach((step, s) => {
-    const nodes = subtree(nodeOf[s]!);
-    const changed = nodes.some((i) => !sameIntervals(evaluate(i, steps.length), evaluate(i, steps.length, s)));
-    if (!changed) {
-      const before = nodes.map((i) => evaluate(i, s));
+  /** Every step must change something inside its loop. */
+  checkEveryStepChanges(): void {
+    const all = this.steps.length;
+    this.steps.forEach((step, s) => {
+      const nodes = this.subtree(this.nodeOf[s]!);
+      const changed = nodes.some((i) => !sameIntervals(this.evaluate(i, all), this.evaluate(i, all, s)));
+      if (changed) return;
+      const before = nodes.map((i) => this.evaluate(i, s));
       throw new RangeError(
         step.kind === 'add'
-          ? `${label(s)} adds nothing: the solid already fills that height range there`
-          : `${label(s)} misses the solid there: no material left inside its profile ` +
+          ? `${this.label(s)} adds nothing: the solid already fills that height range there`
+          : `${this.label(s)} misses the solid there: no material left inside its profile ` +
               (before.every((set) => set.length === 0) ? '(already cut through)' : ''),
       );
-    }
-  });
-
-  // One interval (or none) per region, overlapping its parent's.
-  const material: Interval[] = loops.map((_, i) => {
-    const set = evaluate(i, steps.length);
-    if (set.length > 1) {
-      throw new RangeError(
-        i === 0 || !nodeHasPad(i)
-          ? `${i === 0 ? 'The solid' : nodeLabel(i)} would leave an enclosed void inside the ` +
-              'solid; a cut must reach the top or the bottom of the material'
-          : `${nodeLabel(i)} would float off the solid; a pad must start on or inside the solid ` +
-              '(sketch it on its surface)',
-      );
-    }
-    return set[0];
-  });
-  for (let i = 1; i < count; i++) {
-    const own = material[i];
-    const outside = material[parent[i]!];
-    if (!own) continue;
-    if (!outside || Math.min(own.hi, outside.hi) - Math.max(own.lo, outside.lo) <= EPSILON) {
-      throw new RangeError(
-        `${nodeLabel(i)} would leave material that isn't attached to the rest of the solid ` +
-          '(inside a through hole, or touching only along an edge)',
-      );
-    }
+    });
   }
-  return { loops, nodeOf, parent, children, material };
+
+  /** Each region's material: one interval (or none), overlapping its parent's. */
+  material(): Interval[] {
+    const material: Interval[] = this.loops.map((_, i) => {
+      const set = this.evaluate(i, this.steps.length);
+      if (set.length > 1) {
+        throw new RangeError(
+          i === 0 || !this.nodeHasPad(i)
+            ? `${i === 0 ? 'The solid' : this.nodeLabel(i)} would leave an enclosed void inside the ` +
+                'solid; a cut must reach the top or the bottom of the material'
+            : `${this.nodeLabel(i)} would float off the solid; a pad must start on or inside the solid ` +
+                '(sketch it on its surface)',
+        );
+      }
+      return set[0];
+    });
+    for (let i = 1; i < this.loops.length; i++) {
+      const own = material[i];
+      const outside = material[this.parent[i]!];
+      if (!own) continue;
+      if (!outside || Math.min(own.hi, outside.hi) - Math.max(own.lo, outside.lo) <= EPSILON) {
+        throw new RangeError(
+          `${this.nodeLabel(i)} would leave material that isn't attached to the rest of the solid ` +
+            '(inside a through hole, or touching only along an edge)',
+        );
+      }
+    }
+    return material;
+  }
 }
 
 /** The solid's volume: each region's area times its material's length. */
@@ -260,206 +300,285 @@ export function cutPrismVolume(prism: CutPrism): number {
  * clockwise, an inward wall the reverse; the cap on the other side of each rim uses it the
  * opposite way. `buildSolidBrep` re-checks that every edge is used once in each direction.
  */
-// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildCutPrismBrep(prism: CutPrism): string {
-  const { loops, parent, children, material } = analyzeCutPrism(prism);
-  const toGlobal = (x: number, y: number, z: number): Vector3 => transformPoint(prism.frame, { x, y, z });
-  const direction = (x: number, y: number, z: number): Vector3 => transformDirection(prism.frame, { x, y, z });
-  const up = direction(0, 0, 1);
-  const down = direction(0, 0, -1);
+  const regions = analyzeCutPrism(prism);
+  const writer = new CutPrismWriter(prism.frame, regions);
+  writer.addWalls(prism);
+  writer.addCaps();
+  return writer.build();
+}
 
-  const vertices: Vector3[] = [];
-  const edges: SolidEdge[] = [];
-  const faces: SolidFace[] = [];
-  const addVertex = (p: Vector3): number => vertices.push(p) - 1;
-  const addEdge = (e: SolidEdge): number => edges.push(e) - 1;
+/** A path loop's two rings of vertices (at a band's low and high heights) and the vertical edges
+ * joining them, one per segment start. */
+interface Rings {
+  readonly low: readonly number[];
+  readonly high: readonly number[];
+  readonly verticals: readonly number[];
+}
 
+/** Collects a `CutPrism`'s vertices, edges and faces in the sketch-plane frame. */
+class CutPrismWriter {
+  private readonly vertices: Vector3[] = [];
+  private readonly edges: SolidEdge[] = [];
+  private readonly faces: SolidFace[] = [];
   /** Counter-clockwise-about-n edge uses of loop i at height z (filled in by `addBand`). */
-  const rims = new Map<string, SolidEdgeUse[]>();
-  const rim = (i: number, z: number): SolidEdgeUse[] => {
-    const uses = rims.get(`${i}@${z}`);
+  private readonly rims = new Map<string, SolidEdgeUse[]>();
+  private readonly up: Vector3;
+  private readonly down: Vector3;
+
+  constructor(
+    private readonly frame: Placement,
+    private readonly regions: CutPrismRegions,
+  ) {
+    this.up = this.direction(0, 0, 1);
+    this.down = this.direction(0, 0, -1);
+  }
+
+  build(): string {
+    return buildSolidBrep(this.vertices, this.edges, this.faces);
+  }
+
+  private toGlobal(x: number, y: number, z: number): Vector3 {
+    return transformPoint(this.frame, { x, y, z });
+  }
+
+  private direction(x: number, y: number, z: number): Vector3 {
+    return transformDirection(this.frame, { x, y, z });
+  }
+
+  private addVertex(p: Vector3): number {
+    return this.vertices.push(p) - 1;
+  }
+
+  private addEdge(e: SolidEdge): number {
+    return this.edges.push(e) - 1;
+  }
+
+  private rim(i: number, z: number): SolidEdgeUse[] {
+    const uses = this.rims.get(`${i}@${z}`);
     if (!uses) throw new Error(`Internal error: no rim for loop ${i} at height ${z}`);
     return uses;
-  };
+  }
+
+  /** Walls: the outline's over the whole height, and each step loop's wherever exactly one side
+   * has material. */
+  addWalls(prism: CutPrism): void {
+    const { loops, parent, material } = this.regions;
+    this.addBand(0, prism.bottom, prism.top, true);
+    for (let i = 1; i < loops.length; i++) {
+      const outside = material[parent[i]!];
+      const own = material[i];
+      const only = (a: Interval, b: Interval): Intervals => (a ? (b ? subtract([a], b.lo, b.hi) : [a]) : []);
+      for (const band of only(outside, own)) this.addBand(i, band.lo, band.hi, false);
+      for (const band of only(own, outside)) this.addBand(i, band.lo, band.hi, true);
+    }
+  }
 
   /** Adds loop i's wall between heights lo and hi (facing out of the loop, or into it), and
    * records its two rims. */
-  // eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
-  const addBand = (i: number, lo: number, hi: number, outward: boolean): void => {
-    const loop = loops[i]!;
-    if (loop.kind === 'circle') {
-      const { center, radius } = loop;
-      const xDir = direction(1, 0, 0);
-      const axis = outward ? up : down;
-      const vLow = addVertex(toGlobal(center.x + radius, center.y, lo));
-      const vHigh = addVertex(toGlobal(center.x + radius, center.y, hi));
-      const circle = (vertex: number, z: number): SolidEdge => ({
-        kind: 'circle',
-        vertex,
-        center: toGlobal(center.x, center.y, z),
-        axis,
+  private addBand(i: number, lo: number, hi: number, outward: boolean): void {
+    const loop = this.regions.loops[i]!;
+    if (loop.kind === 'circle') this.addCircleBand(i, loop, lo, hi, outward);
+    else this.addPathBand(i, loopSegments(loop), lo, hi, outward);
+  }
+
+  private addCircleBand(
+    i: number,
+    loop: Extract<ProfileLoop, { kind: 'circle' }>,
+    lo: number,
+    hi: number,
+    outward: boolean,
+  ): void {
+    const { center, radius } = loop;
+    const xDir = this.direction(1, 0, 0);
+    const axis = outward ? this.up : this.down;
+    const vLow = this.addVertex(this.toGlobal(center.x + radius, center.y, lo));
+    const vHigh = this.addVertex(this.toGlobal(center.x + radius, center.y, hi));
+    const circle = (vertex: number, z: number): SolidEdge => ({
+      kind: 'circle',
+      vertex,
+      center: this.toGlobal(center.x, center.y, z),
+      axis,
+      xDir,
+      radius,
+    });
+    const low = this.addEdge(circle(vLow, lo));
+    const high = this.addEdge(circle(vHigh, hi));
+    const seam = this.addEdge({ kind: 'line', start: vLow, end: vHigh });
+    this.faces.push({
+      surface: {
+        kind: 'cylinder',
+        origin: this.toGlobal(center.x, center.y, 0),
+        axis: this.up,
         xDir,
         radius,
-      });
-      const low = addEdge(circle(vLow, lo));
-      const high = addEdge(circle(vHigh, hi));
-      const seam = addEdge({ kind: 'line', start: vLow, end: vHigh });
-      faces.push({
-        surface: {
-          kind: 'cylinder',
-          origin: toGlobal(center.x, center.y, 0),
-          axis: up,
-          xDir,
-          radius,
-          normalTowardAxis: !outward,
-        },
-        // Counter-clockwise around the (u, v) rectangle: bottom rim, seam at u = 2pi, top rim
-        // back, seam at u = 0 back down.
-        wires: [
-          [
-            { edge: low, forward: true },
-            { edge: seam, forward: true },
-            { edge: high, forward: false },
-            { edge: seam, forward: false },
-          ],
+        normalTowardAxis: !outward,
+      },
+      // Counter-clockwise around the (u, v) rectangle: bottom rim, seam at u = 2pi, top rim
+      // back, seam at u = 0 back down.
+      wires: [
+        [
+          { edge: low, forward: true },
+          { edge: seam, forward: true },
+          { edge: high, forward: false },
+          { edge: seam, forward: false },
         ],
-      });
-      // Counter-clockwise about n is forward on an outward wall, reversed on an inward one.
-      rims.set(`${i}@${lo}`, [{ edge: low, forward: outward }]);
-      rims.set(`${i}@${hi}`, [{ edge: high, forward: outward }]);
-      return;
-    }
+      ],
+    });
+    // Counter-clockwise about n is forward on an outward wall, reversed on an inward one.
+    this.rims.set(`${i}@${lo}`, [{ edge: low, forward: outward }]);
+    this.rims.set(`${i}@${hi}`, [{ edge: high, forward: outward }]);
+  }
 
-    // Polygon or line/arc path: one wall face per segment, sharing the vertical edges at the
-    // segment starts. A polygon is a path of lines.
-    const segments = loopSegments(loop);
-    const n = segments.length;
+  /** A polygon or line/arc path: one wall face per segment, sharing the vertical edges at the
+   * segment starts. A polygon is a path of lines. */
+  private addPathBand(i: number, segments: readonly PathSegment[], lo: number, hi: number, outward: boolean): void {
     const starts = segments.map(segmentStart);
-    const lowRing = starts.map((p) => addVertex(toGlobal(p.x, p.y, lo)));
-    const highRing = starts.map((p) => addVertex(toGlobal(p.x, p.y, hi)));
-    const verticals = starts.map((_, k) => addEdge({ kind: 'line', start: lowRing[k]!, end: highRing[k]! }));
+    const low = starts.map((p) => this.addVertex(this.toGlobal(p.x, p.y, lo)));
+    const high = starts.map((p) => this.addVertex(this.toGlobal(p.x, p.y, hi)));
+    const verticals = starts.map((_, k) => this.addEdge({ kind: 'line', start: low[k]!, end: high[k]! }));
+    const rings: Rings = { low, high, verticals };
     const lowRim: SolidEdgeUse[] = [];
     const highRim: SolidEdgeUse[] = [];
     segments.forEach((seg, k) => {
-      const j = (k + 1) % n;
-      if (seg.kind === 'line') {
-        const a = seg.start;
-        const b = seg.end;
-        const low = addEdge({ kind: 'line', start: lowRing[k]!, end: lowRing[j]! });
-        const high = addEdge({ kind: 'line', start: highRing[k]!, end: highRing[j]! });
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const sign = outward ? 1 : -1;
-        const normal = direction((sign * (b.y - a.y)) / len, (sign * (a.x - b.x)) / len, 0);
-        const outwardWire: SolidEdgeUse[] = [
-          { edge: low, forward: true },
-          { edge: verticals[j]!, forward: true },
-          { edge: high, forward: false },
-          { edge: verticals[k]!, forward: false },
-        ];
-        faces.push({
-          surface: { kind: 'plane', origin: toGlobal(a.x, a.y, lo), normal, xDir: up },
-          wires: [outward ? outwardWire : reverse(outwardWire)],
-        });
-        lowRim.push({ edge: low, forward: true });
-        highRim.push({ edge: high, forward: true });
-        return;
-      }
-      // An arc's wall is part of a cylinder. The material side decides its normal: away from the
-      // axis for a convex arc on an outward wall or a concave one on an inward wall, else toward
-      // it. The circle edges then use the cylinder's parameterization (axis n, t = angle, when the
-      // normal points away; axis -n, t = -angle, when it points at the axis).
-      const { center, radius, from, to } = seg;
-      const sweep = to - from;
-      const direct = sweep > 0 === outward;
-      const [tFrom, tTo] = direct
-        ? [Math.min(from, to), Math.max(from, to)]
-        : [-Math.max(from, to), -Math.min(from, to)];
-      // The ring vertex at parameter tTo: segment k's end (k + 1) on outward walls, its start (k)
-      // on inward ones (worked out per case in docs/geometry-and-brep.md, "Arcs").
-      const [toV, fromV] = outward ? [j, k] : [k, j];
-      const xDir = direction(1, 0, 0);
-      const axis = direct ? up : down;
-      const arc = (ring: number[], z: number): SolidEdge => ({
-        kind: 'arc',
-        start: ring[fromV]!,
-        end: ring[toV]!,
-        from: tFrom,
-        to: tTo,
-        center: toGlobal(center.x, center.y, z),
-        axis,
-        xDir,
-        radius,
-      });
-      const low = addEdge(arc(lowRing, lo));
-      const high = addEdge(arc(highRing, hi));
-      faces.push({
-        surface: {
-          kind: 'cylinder',
-          origin: toGlobal(center.x, center.y, 0),
-          axis: up,
-          xDir,
-          radius,
-          normalTowardAxis: !direct,
-        },
-        // Counter-clockwise around the (u, v) rectangle.
-        wires: [
-          [
-            { edge: low, forward: true },
-            { edge: verticals[toV]!, forward: true },
-            { edge: high, forward: false },
-            { edge: verticals[fromV]!, forward: false },
-          ],
-        ],
-      });
-      // Counter-clockwise about n is the edge's own direction on an outward wall.
-      lowRim.push({ edge: low, forward: outward });
-      highRim.push({ edge: high, forward: outward });
+      const j = (k + 1) % segments.length;
+      const [lowUse, highUse] =
+        seg.kind === 'line'
+          ? this.addLineWall(seg, rings, k, j, lo, outward)
+          : this.addArcWall(seg, rings, k, j, lo, hi, outward);
+      lowRim.push(lowUse);
+      highRim.push(highUse);
     });
-    rims.set(`${i}@${lo}`, lowRim);
-    rims.set(`${i}@${hi}`, highRim);
-  };
-
-  // --- Walls: where exactly one side of a loop has material ---
-  addBand(0, prism.bottom, prism.top, true);
-  for (let i = 1; i < loops.length; i++) {
-    const outside = material[parent[i]!];
-    const own = material[i];
-    const only = (a: Interval, b: Interval): Intervals => (a ? (b ? subtract([a], b.lo, b.hi) : [a]) : []);
-    for (const band of only(outside, own)) addBand(i, band.lo, band.hi, false);
-    for (const band of only(own, outside)) addBand(i, band.lo, band.hi, true);
+    this.rims.set(`${i}@${lo}`, lowRim);
+    this.rims.set(`${i}@${hi}`, highRim);
   }
 
-  // --- Caps: one face per group of neighbouring regions whose material ends at the same height ---
-  const plane = (z: number, normal: Vector3): SolidFace['surface'] => ({
-    kind: 'plane',
-    origin: toGlobal(0, 0, z),
-    normal,
-    xDir: direction(1, 0, 0),
-  });
-  for (const side of ['hi', 'lo'] as const) {
-    const endOf = (i: number): number | undefined => material[i]?.[side];
-    for (let root = 0; root < loops.length; root++) {
-      const z = endOf(root);
-      if (z === undefined) continue;
-      if (root !== 0 && endOf(parent[root]!) === z) continue; // part of its parent's cap
-      const holes: SolidEdgeUse[][] = [];
-      const stack = [root];
-      while (stack.length > 0) {
-        for (const c of children[stack.pop()!]!) {
-          if (endOf(c) === z) stack.push(c);
-          else holes.push(rim(c, z));
+  /** A flat wall from ring vertex k to j; returns its low and high rim uses. */
+  private addLineWall(
+    seg: Extract<PathSegment, { kind: 'line' }>,
+    rings: Rings,
+    k: number,
+    j: number,
+    lo: number,
+    outward: boolean,
+  ): [SolidEdgeUse, SolidEdgeUse] {
+    const a = seg.start;
+    const b = seg.end;
+    const low = this.addEdge({ kind: 'line', start: rings.low[k]!, end: rings.low[j]! });
+    const high = this.addEdge({ kind: 'line', start: rings.high[k]!, end: rings.high[j]! });
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const sign = outward ? 1 : -1;
+    const normal = this.direction((sign * (b.y - a.y)) / len, (sign * (a.x - b.x)) / len, 0);
+    const outwardWire: SolidEdgeUse[] = [
+      { edge: low, forward: true },
+      { edge: rings.verticals[j]!, forward: true },
+      { edge: high, forward: false },
+      { edge: rings.verticals[k]!, forward: false },
+    ];
+    this.faces.push({
+      surface: { kind: 'plane', origin: this.toGlobal(a.x, a.y, lo), normal, xDir: this.up },
+      wires: [outward ? outwardWire : reverse(outwardWire)],
+    });
+    return [
+      { edge: low, forward: true },
+      { edge: high, forward: true },
+    ];
+  }
+
+  /**
+   * An arc's wall, part of a cylinder; returns its low and high rim uses. The material side
+   * decides its normal: away from the axis for a convex arc on an outward wall or a concave one on
+   * an inward wall, else toward it. The circle edges then use the cylinder's parameterization
+   * (axis n, t = angle, when the normal points away; axis -n, t = -angle, when it points at the
+   * axis).
+   */
+  private addArcWall(
+    seg: Extract<PathSegment, { kind: 'arc' }>,
+    rings: Rings,
+    k: number,
+    j: number,
+    lo: number,
+    hi: number,
+    outward: boolean,
+  ): [SolidEdgeUse, SolidEdgeUse] {
+    const { center, radius, from, to } = seg;
+    const sweep = to - from;
+    const direct = sweep > 0 === outward;
+    const [tFrom, tTo] = direct ? [Math.min(from, to), Math.max(from, to)] : [-Math.max(from, to), -Math.min(from, to)];
+    // The ring vertex at parameter tTo: segment k's end (k + 1) on outward walls, its start (k)
+    // on inward ones (worked out per case in docs/geometry-and-brep.md, "Arcs").
+    const [toV, fromV] = outward ? [j, k] : [k, j];
+    const xDir = this.direction(1, 0, 0);
+    const axis = direct ? this.up : this.down;
+    const arc = (ring: readonly number[], z: number): SolidEdge => ({
+      kind: 'arc',
+      start: ring[fromV]!,
+      end: ring[toV]!,
+      from: tFrom,
+      to: tTo,
+      center: this.toGlobal(center.x, center.y, z),
+      axis,
+      xDir,
+      radius,
+    });
+    const low = this.addEdge(arc(rings.low, lo));
+    const high = this.addEdge(arc(rings.high, hi));
+    this.faces.push({
+      surface: {
+        kind: 'cylinder',
+        origin: this.toGlobal(center.x, center.y, 0),
+        axis: this.up,
+        xDir,
+        radius,
+        normalTowardAxis: !direct,
+      },
+      // Counter-clockwise around the (u, v) rectangle.
+      wires: [
+        [
+          { edge: low, forward: true },
+          { edge: rings.verticals[toV]!, forward: true },
+          { edge: high, forward: false },
+          { edge: rings.verticals[fromV]!, forward: false },
+        ],
+      ],
+    });
+    // Counter-clockwise about n is the edge's own direction on an outward wall.
+    return [
+      { edge: low, forward: outward },
+      { edge: high, forward: outward },
+    ];
+  }
+
+  /** Caps: one face per group of neighbouring regions whose material ends at the same height. */
+  addCaps(): void {
+    const { loops, parent, children, material } = this.regions;
+    for (const side of ['hi', 'lo'] as const) {
+      const endOf = (i: number): number | undefined => material[i]?.[side];
+      for (let root = 0; root < loops.length; root++) {
+        const z = endOf(root);
+        if (z === undefined) continue;
+        if (root !== 0 && endOf(parent[root]!) === z) continue; // part of its parent's cap
+        const holes: SolidEdgeUse[][] = [];
+        const stack = [root];
+        while (stack.length > 0) {
+          for (const c of children[stack.pop()!]!) {
+            if (endOf(c) === z) stack.push(c);
+            else holes.push(this.rim(c, z));
+          }
         }
+        // Top caps (normal n): outer counter-clockwise, holes clockwise; bottom caps the reverse.
+        this.faces.push(
+          side === 'hi'
+            ? { surface: this.plane(z, this.up), wires: [this.rim(root, z), ...holes.map(reverse)] }
+            : { surface: this.plane(z, this.down), wires: [reverse(this.rim(root, z)), ...holes] },
+        );
       }
-      // Top caps (normal n): outer counter-clockwise, holes clockwise; bottom caps the reverse.
-      faces.push(
-        side === 'hi'
-          ? { surface: plane(z, up), wires: [rim(root, z), ...holes.map(reverse)] }
-          : { surface: plane(z, down), wires: [reverse(rim(root, z)), ...holes] },
-      );
     }
   }
 
-  return buildSolidBrep(vertices, edges, faces);
+  private plane(z: number, normal: Vector3): SolidFace['surface'] {
+    return { kind: 'plane', origin: this.toGlobal(0, 0, z), normal, xDir: this.direction(1, 0, 0) };
+  }
 }
 
 /** The same closed chain of edges traversed the other way. */

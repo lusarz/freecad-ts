@@ -97,14 +97,54 @@ const TWO_PI = 2 * Math.PI;
  * closed, consistently oriented shell); every edge lies on the surfaces of the faces using it,
  * with the circle/cylinder parameterizations agreeing; a line on a cylinder is a seam.
  */
-// eslint-disable-next-line max-lines-per-function -- refactoring backlog: split into smaller functions
 export function buildSolidBrep(
   vertices: readonly Vector3[],
   edges: readonly SolidEdge[],
   faces: readonly SolidFace[],
 ): string {
-  // --- Edge uses: exactly twice, opposite directions ---
-  const uses = edges.map(() => [] as { face: number; forward: boolean }[]);
+  const uses = edgeUses(edges, faces);
+  const builder = new SolidBrepBuilder();
+  const surfaces = faces.map((face) => builder.addSurface(face.surface));
+
+  // --- Vertices, in first-use order ---
+  const vertexIds = new Map<number, number>();
+  const vertexId = (v: number): number => {
+    let id = vertexIds.get(v);
+    if (id === undefined) {
+      const point = vertices[v];
+      if (!point) throw new RangeError(`Missing vertex ${v}`);
+      id = builder.addVertex(point);
+      vertexIds.set(v, id);
+    }
+    return id;
+  };
+
+  // --- Edges with their pcurves ---
+  const context: EdgeContext = { builder, vertices, surfaces, uses, uRange: cylinderURanges(edges, faces), vertexId };
+  const edgeIds = edges.map((edge, e) =>
+    edge.kind === 'line' ? writeLineEdge(context, edge, e) : writeCurvedEdge(context, edge, e),
+  );
+
+  const faceIds = faces.map((face, f) =>
+    builder.addFace(
+      surfaces[f]!,
+      face.wires.map((wire) =>
+        builder.addWire(wire.map((use) => ({ edge: edgeIds[use.edge]!, forward: use.forward }))),
+      ),
+    ),
+  );
+  return builder.render(builder.addSolid(builder.addShell(faceIds)));
+}
+
+/** Who uses an edge: which face, and which way. */
+interface EdgeUseBy {
+  readonly face: number;
+  readonly forward: boolean;
+}
+
+/** Each edge's uses, checking it is used exactly twice, in opposite directions. */
+function edgeUses(edges: readonly SolidEdge[], faces: readonly SolidFace[]): EdgeUseBy[][] {
+  const uses = edges.map(() => [] as EdgeUseBy[]);
   faces.forEach((face, f) => {
     for (const wire of face.wires) {
       for (const use of wire) {
@@ -122,25 +162,12 @@ export function buildSolidBrep(
       );
     }
   });
+  return uses;
+}
 
-  const builder = new SolidBrepBuilder();
-  const surfaces = faces.map((face) => builder.addSurface(face.surface));
-
-  // --- Vertices, in first-use order ---
-  const vertexIds = new Map<number, number>();
-  const vertexId = (v: number): number => {
-    let id = vertexIds.get(v);
-    if (id === undefined) {
-      const point = vertices[v];
-      if (!point) throw new RangeError(`Missing vertex ${v}`);
-      id = builder.addVertex(point);
-      vertexIds.set(v, id);
-    }
-    return id;
-  };
-
-  // Each cylinder face's u-range, from its circle/arc edges (whose parameter is u there).
-  const uRange = faces.map((face) => {
+/** Each cylinder face's u-range, from its circle/arc edges (whose parameter is u there). */
+function cylinderURanges(edges: readonly SolidEdge[], faces: readonly SolidFace[]): { lo: number; hi: number }[] {
+  return faces.map((face) => {
     let lo = Infinity;
     let hi = -Infinity;
     for (const wire of face.wires) {
@@ -152,83 +179,94 @@ export function buildSolidBrep(
     }
     return { lo, hi };
   });
+}
 
-  // --- Edges with their pcurves ---
-  const edgeIds = edges.map((edge, e) => {
-    const faceList = [...new Set(uses[e]!.map((u) => u.face))];
-    if (edge.kind === 'line') {
-      const start = vertices[edge.start]!;
-      const vec = subtract(vertices[edge.end]!, start);
-      const len = length(vec);
-      if (!(len > 0)) throw new RangeError(`Edge ${e} has zero length`);
-      const dir = scale(vec, 1 / len);
-      const pcurves = faceList.flatMap((f) => {
-        const surface = surfaces[f]!;
-        if (surface.kind === 'plane') {
-          checkOnPlane(start, surface, `Edge ${e}`);
-          checkOnPlane(vertices[edge.end]!, surface, `Edge ${e}`);
-          return [builder.planeLinePcurve(start, dir, len, surface)];
-        }
-        const usesHere = uses[e]!.filter((u) => u.face === f).length;
-        return [
-          usesHere === 2
-            ? builder.seamPcurves(start, dir, len, surface, `Edge ${e}`)
-            : builder.rulingPcurve(start, dir, len, surface, uRange[f]!, `Edge ${e}`),
-        ];
-      });
-      return builder.addLineEdge(start, dir, len, vertexId(edge.start), vertexId(edge.end), pcurves);
+/** What writing one edge needs. */
+interface EdgeContext {
+  readonly builder: SolidBrepBuilder;
+  readonly vertices: readonly Vector3[];
+  readonly surfaces: readonly SurfaceRef[];
+  readonly uses: readonly (readonly EdgeUseBy[])[];
+  readonly uRange: readonly { lo: number; hi: number }[];
+  readonly vertexId: (v: number) => number;
+}
+
+/** The faces using edge e, each once. */
+function facesUsing(context: EdgeContext, e: number): number[] {
+  return [...new Set(context.uses[e]!.map((u) => u.face))];
+}
+
+/** A line edge with a pcurve on each of its faces: on a plane, or along a cylinder (a ruling, or
+ * a seam when the face uses it twice). */
+function writeLineEdge(context: EdgeContext, edge: Extract<SolidEdge, { kind: 'line' }>, e: number): number {
+  const { builder, vertices, surfaces, uses } = context;
+  const start = vertices[edge.start]!;
+  const vec = subtract(vertices[edge.end]!, start);
+  const len = length(vec);
+  if (!(len > 0)) throw new RangeError(`Edge ${e} has zero length`);
+  const dir = scale(vec, 1 / len);
+  const pcurves = facesUsing(context, e).flatMap((f) => {
+    const surface = surfaces[f]!;
+    if (surface.kind === 'plane') {
+      checkOnPlane(start, surface, `Edge ${e}`);
+      checkOnPlane(vertices[edge.end]!, surface, `Edge ${e}`);
+      return [builder.planeLinePcurve(start, dir, len, surface)];
     }
-    const axis = normalize(edge.axis);
-    const xDir = normalize(edge.xDir);
-    const yDir = cross(axis, xDir);
-    const at = (t: number): Vector3 =>
-      add(edge.center, scale(add(scale(xDir, Math.cos(t)), scale(yDir, Math.sin(t))), edge.radius));
-    const [first, last, startVertex, endVertex] =
-      edge.kind === 'arc' ? [edge.from, edge.to, edge.start, edge.end] : [0, TWO_PI, edge.vertex, edge.vertex];
-    if (edge.kind === 'arc' && !(edge.to - edge.from > 0 && edge.to - edge.from < TWO_PI)) {
-      throw new RangeError(`Edge ${e}: an arc needs 0 < to - from < 2pi`);
-    }
-    if (
-      length(subtract(vertices[startVertex]!, at(first))) > TOLERANCE ||
-      length(subtract(vertices[endVertex]!, at(last))) > TOLERANCE
-    ) {
-      throw new RangeError(`Edge ${e}: its vertices aren't the curve's points at its ends`);
-    }
-    const pcurves = faceList.flatMap((f) => {
-      const surface = surfaces[f]!;
-      if (surface.kind === 'plane') {
-        checkOnPlane(edge.center, surface, `Edge ${e}`);
-        if (Math.abs(Math.abs(dot(axis, surface.normal)) - 1) > TOLERANCE) {
-          throw new RangeError(`Edge ${e}: circle isn't parallel to face ${f}'s plane`);
-        }
-        return []; // OCCT computes pcurves on planes; real FreeCAD doesn't store these either
-      }
-      return [
-        builder.circleOnCylinderPcurve(edge.center, xDir, yDir, edge.radius, [first, last], surface, `Edge ${e}`),
-      ];
-    });
-    return builder.addCircleEdge(
-      edge.center,
-      axis,
-      xDir,
-      yDir,
-      edge.radius,
-      [first, last],
-      vertexId(startVertex),
-      vertexId(endVertex),
-      pcurves,
-    );
+    const usesHere = uses[e]!.filter((u) => u.face === f).length;
+    return [
+      usesHere === 2
+        ? builder.seamPcurves(start, dir, len, surface, `Edge ${e}`)
+        : builder.rulingPcurve(start, dir, len, surface, context.uRange[f]!, `Edge ${e}`),
+    ];
   });
+  return builder.addLineEdge(start, dir, len, context.vertexId(edge.start), context.vertexId(edge.end), pcurves);
+}
 
-  const faceIds = faces.map((face, f) =>
-    builder.addFace(
-      surfaces[f]!,
-      face.wires.map((wire) =>
-        builder.addWire(wire.map((use) => ({ edge: edgeIds[use.edge]!, forward: use.forward }))),
-      ),
-    ),
+/** A circle or arc edge, checked against its vertices and faces; pcurves only on cylinders. */
+function writeCurvedEdge(
+  context: EdgeContext,
+  edge: Extract<SolidEdge, { kind: 'circle' | 'arc' }>,
+  e: number,
+): number {
+  const { builder, vertices, surfaces } = context;
+  const axis = normalize(edge.axis);
+  const xDir = normalize(edge.xDir);
+  const yDir = cross(axis, xDir);
+  const at = (t: number): Vector3 =>
+    add(edge.center, scale(add(scale(xDir, Math.cos(t)), scale(yDir, Math.sin(t))), edge.radius));
+  const [first, last, startVertex, endVertex] =
+    edge.kind === 'arc' ? [edge.from, edge.to, edge.start, edge.end] : [0, TWO_PI, edge.vertex, edge.vertex];
+  if (edge.kind === 'arc' && !(edge.to - edge.from > 0 && edge.to - edge.from < TWO_PI)) {
+    throw new RangeError(`Edge ${e}: an arc needs 0 < to - from < 2pi`);
+  }
+  if (
+    length(subtract(vertices[startVertex]!, at(first))) > TOLERANCE ||
+    length(subtract(vertices[endVertex]!, at(last))) > TOLERANCE
+  ) {
+    throw new RangeError(`Edge ${e}: its vertices aren't the curve's points at its ends`);
+  }
+  const pcurves = facesUsing(context, e).flatMap((f) => {
+    const surface = surfaces[f]!;
+    if (surface.kind === 'plane') {
+      checkOnPlane(edge.center, surface, `Edge ${e}`);
+      if (Math.abs(Math.abs(dot(axis, surface.normal)) - 1) > TOLERANCE) {
+        throw new RangeError(`Edge ${e}: circle isn't parallel to face ${f}'s plane`);
+      }
+      return []; // OCCT computes pcurves on planes; real FreeCAD doesn't store these either
+    }
+    return [builder.circleOnCylinderPcurve(edge.center, xDir, yDir, edge.radius, [first, last], surface, `Edge ${e}`)];
+  });
+  return builder.addCircleEdge(
+    edge.center,
+    axis,
+    xDir,
+    yDir,
+    edge.radius,
+    [first, last],
+    context.vertexId(startVertex),
+    context.vertexId(endVertex),
+    pcurves,
   );
-  return builder.render(builder.addSolid(builder.addShell(faceIds)));
 }
 
 interface PlaneRef {

@@ -13,10 +13,17 @@ updates:
       minor-and-patch:
         patterns:
           - "*"
+        exclude-patterns:
+          - "@lusarz/*"
         update-types:
           - "minor"
           - "patch"
     ignore:
+      # The private @lusarz/* configs live on GitHub Packages, which Dependabot can't log in to
+      # (every run failed with private_source_authentication_failure). Update them by hand after
+      # an npm-project-kit release: npm update @lusarz/eslint-config @lusarz/prettier-config
+      # @lusarz/tsconfig
+      - dependency-name: "@lusarz/*"
       # @lusarz/eslint-config's peer dependency is typescript ^6; allow 7 there first.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]

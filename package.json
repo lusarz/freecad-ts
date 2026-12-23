@@ -48,6 +48,8 @@
     "examples": "npm run build && node examples/generate.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "golden:check": "rm -rf .golden/current && GOLDEN_OUT=.golden/current vitest run --config vitest.golden.config.ts && node tests/golden/compare.ts .golden/baseline .golden/current",
+    "golden:record": "rm -rf .golden/baseline && GOLDEN_OUT=.golden/baseline vitest run --config vitest.golden.config.ts",
     "knip": "knip",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

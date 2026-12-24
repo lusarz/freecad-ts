@@ -3,12 +3,18 @@
 Optional (per the FreeCAD wiki and corroborated structurally — it's a sibling file to
 `Document.xml`, read by a separate `signalRestoreDocument`/GUI-layer hook, not by the core
 `App::Document::Restore()` path). Console/headless FreeCAD (`FreeCADCmd`) never reads it. When a
-GUI session opens a file that lacks it, FreeCAD builds default `ViewProvider`s for every object —
-the same thing that happens when you create a brand-new object interactively.
+GUI session opens a file that lacks it, FreeCAD builds default `ViewProvider`s for every object,
+**but leaves every object hidden**, whatever `Visibility` says in `Document.xml`.
 
-**This means `GuiDocument.xml` is the first thing to cut for an MVP** — "opens in FreeCAD and
-looks like a sensibly-colored, visible model" works via defaults; it's only needed for
-*preserving specific view state* (colors, visibility, camera position, tree expansion).
+**So a file meant for the GUI needs a `GuiDocument.xml` with at least each object's `Visibility`.**
+Checked in the FreeCAD 1.1.4 GUI (2026-12-24): a file saved by FreeCAD itself opens with its Body
+and Tip visible, and with everything hidden once `GuiDocument.xml` is removed from the zip. This
+library writes only `Visibility` and a camera (`src/document/gui-xml-writer.ts`); FreeCAD's defaults cover
+colors and tree expansion. `tests/freecad-gui.test.ts` guards it.
+
+**It must come after every `.brp` in the zip.** FreeCAD reads entries in the order it registered
+them, so with `GuiDocument.xml` before the shapes the GUI loads every shape null: the tree looks
+right and the 3D view is empty. `freecadcmd` never reads the file, so it doesn't notice.
 
 ## Root
 
@@ -90,8 +96,11 @@ compatibility fallback, not the preferred target.
 One per document (appears right before the closing `</Document>` tag, i.e. outside
 `<ViewProviderData>`). The `settings` attribute is a literal, XML-entity-escaped (`&#10;` = `\n`)
 **Open Inventor / Coin3D camera-node description string** (`PerspectiveCamera { ... }`), not a
-FreeCAD-specific format — it's the serialized form of a Coin3D `SoCamera` node. Optional; absent
-means FreeCAD computes a default "fit all" view on first display.
+FreeCAD-specific format — it's the serialized form of a Coin3D `SoCamera` node. Optional, but
+when absent FreeCAD 1.1.4 does **not** fit the view: it opens looking straight down at about 4 mm
+around the origin, so the user has to press "Fit all". This library writes an isometric
+`OrthographicCamera` as tall as the document's bounding-box diagonal, which is what "Fit all" gives
+(`src/document/camera.ts`); newlines in `settings` aren't required.
 
 ## Sources
 

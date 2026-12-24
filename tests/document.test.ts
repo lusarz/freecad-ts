@@ -1,6 +1,7 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { FreeCADDocument } from '../src/document/document.js';
+import { rotationFromAxisAngle } from '../src/math/quaternion.js';
 import { buildBoxBrep } from '../src/brep/box.js';
 
 describe('FreeCADDocument', () => {
@@ -47,5 +48,84 @@ describe('FreeCADDocument', () => {
     for (const [path, expectedContent] of files) {
       expect(strFromU8(archive[path]!)).toBe(expectedContent);
     }
+  });
+
+  it("writes each object's visibility to GuiDocument.xml: Body and Tip shown, earlier features hidden", () => {
+    const doc = new FreeCADDocument();
+    doc.addBox({ name: 'A&B', length: 1, width: 1, height: 1 });
+    const body = doc.addBody();
+    body.pad(body.newSketch('XY_Plane').addRectangle(0, 0, 10, 10), { length: 2 });
+    body.pad(body.newSketch('XY_Plane', { offset: 2 }).addRectangle(2, 2, 4, 4), { length: 2 });
+
+    const xml = doc.toFiles().get('GuiDocument.xml')!;
+    const visibility = new Map(
+      [...xml.matchAll(/<ViewProvider name="([^"]+)"[\s\S]*?<Bool value="(\w+)"/g)].map((m) => [m[1]!, m[2]!]),
+    );
+    expect(Object.fromEntries(visibility)).toMatchObject({
+      'A&amp;B': 'true',
+      Body: 'true',
+      Origin: 'false',
+      Sketch: 'false',
+      Pad: 'false',
+      Pad001: 'true',
+    });
+    expect(xml).toContain(`<ViewProviderData Count="${visibility.size}">`);
+  });
+
+  it('puts GuiDocument.xml last in the archive: the FreeCAD GUI loses any shape file after it', () => {
+    const doc = new FreeCADDocument();
+    doc.addBox({ length: 1, width: 1, height: 1 });
+    expect(Object.keys(unzipSync(doc.toArchive()))).toEqual(['Document.xml', 'Box.Shape.brp', 'GuiDocument.xml']);
+  });
+
+  describe('starting camera', () => {
+    const camera = (doc: FreeCADDocument) => {
+      const settings = /<Camera settings="([^"]+)"/.exec(doc.toFiles().get('GuiDocument.xml')!)?.[1];
+      if (settings === undefined) return undefined;
+      const numbers = (name: string) =>
+        new RegExp(`${name}((?: [-+.e\\d]+)+)`).exec(settings)![1]!.trim().split(' ').map(Number);
+      const [x, y, z] = numbers('position') as [number, number, number];
+      const height = numbers('height')[0]!;
+      // The camera is one height from the centre of what it shows, towards (1, -1, 1)
+      const d = height / Math.sqrt(3);
+      return { height, centre: [x - d, y + d, z - d] };
+    };
+
+    it('is left out when there is nothing to show', () => {
+      const doc = new FreeCADDocument();
+      doc.addBody();
+      expect(camera(doc)).toBeUndefined();
+    });
+
+    it('frames every Box and Body, wherever they are placed', () => {
+      const doc = new FreeCADDocument();
+      doc.addBox({ length: 10, width: 10, height: 10 });
+      // Turned 90 degrees about Z, the 20 x 6 pad spans x 94..100, y 0..20
+      const body = doc.addBody({
+        placement: { position: { x: 100, y: 0, z: 0 }, rotation: rotationFromAxisAngle({ x: 0, y: 0, z: 1 }, 90) },
+      });
+      body.pad(body.newSketch('XY_Plane').addRectangle(0, 0, 20, 6), { length: 4 });
+      const { height, centre } = camera(doc)!;
+      expect(height).toBeCloseTo(Math.hypot(100, 20, 10), 9);
+      [50, 10, 5].forEach((value, i) => expect(centre[i]).toBeCloseTo(value, 9));
+    });
+
+    it('includes how far arcs bulge past their end points, in either direction', () => {
+      for (const [from, to] of [
+        [-90, 90],
+        [90, -90],
+      ] as const) {
+        const doc = new FreeCADDocument();
+        const body = doc.addBody();
+        const half = body.newSketch('XY_Plane'); // a half disc reaching x = 5
+        half
+          .addArc({ x: 0, y: 0 }, 5, from, to)
+          .addLine({ x: 0, y: -Math.sign(from) * 5 }, { x: 0, y: Math.sign(from) * 5 });
+        body.pad(half, { length: 2 });
+        const { height, centre } = camera(doc)!;
+        expect(height).toBeCloseTo(Math.hypot(5, 10, 2), 9);
+        [2.5, 0, 1].forEach((value, i) => expect(centre[i]).toBeCloseTo(value, 9));
+      }
+    });
   });
 });

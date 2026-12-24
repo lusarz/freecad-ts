@@ -2,11 +2,12 @@ import { buildCutPrismBrep, cutPrismVolume, type CutPrism, type PrismStep } from
 import { buildFeatureSolid, type SolidFeature } from '../brep/feature-solid.js';
 import { placeBrepRoot } from '../brep/format.js';
 import { buildWiresBrep } from '../brep/wire.js';
-import { IDENTITY_PLACEMENT, transformPoint, type Placement } from '../math/placement.js';
+import { boxCorners, IDENTITY_PLACEMENT, transformPoint, type Placement } from '../math/placement.js';
 import { segmentEnd, segmentStart, simplePathProblem, type PathSegment } from '../math/path.js';
 import { simplePolygonProblem } from '../math/polygon.js';
-import { loopArea, loopsDisjoint, loopStrictlyInside, type ProfileLoop } from '../math/profile.js';
+import { loopArea, loopBounds, loopsDisjoint, loopStrictlyInside, type ProfileLoop } from '../math/profile.js';
 import type { Vector2 } from '../math/vector2.js';
+import type { Vector3 } from '../math/vector3.js';
 import {
   isSketchArc,
   isSketchCircle,
@@ -651,6 +652,21 @@ export class Body implements ObjectBuilder {
         this.tipShapeBrep !== undefined
           ? [{ filename: shapeFilename, content: placeBrepRoot(this.tipShapeBrep, this.placement) }]
           : [],
+      extent: this.extent(),
     };
+  }
+
+  /** The corners of every Pad's bounding box. Pockets are ignored: they only remove material, so
+   * at worst the box is a little too big. */
+  private extent(): Vector3[] {
+    return this.features
+      .filter((feature) => feature.kind === 'add')
+      .flatMap(({ frame, loops, from, to }) =>
+        loops.flatMap((loop) => {
+          const { min, max } = loopBounds(loop);
+          return boxCorners(frame, { ...min, z: from }, { ...max, z: to });
+        }),
+      )
+      .map((point) => transformPoint(this.placement, point));
   }
 }

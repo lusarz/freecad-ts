@@ -66,17 +66,15 @@ Deduced from the wiki + corroborated by the `Document::restore()` code path (see
   [`geometry-and-brep.md`](./geometry-and-brep.md) for the source-level proof). An object with
   a `Shape` property but a missing/empty `.brp` file opens with a null/empty shape — it does not
   silently become correct again.
-- `GuiDocument.xml` is optional; when absent, FreeCAD (GUI mode) falls back to default
-  `ViewProvider`s and a default camera for every object, same as "a brand-new object just added
-  to the tree." This is the easiest piece of the format to skip for an MVP without breaking
-  "can open it in FreeCAD."
+- `GuiDocument.xml` is optional for loading, but when it's absent the FreeCAD GUI opens every
+  object **hidden**. Write at least each object's `Visibility` — see
+  [`gui-document-xml.md`](./gui-document-xml.md).
 
 ## Minimal viable write strategy (for the container itself)
 
 For a first cut: write `Document.xml` (+ one `.brp` per shape-bearing object, see the geometry
-doc) and skip `GuiDocument.xml`, `StringHasher.Table.txt`, `*.Map.txt`, and the thumbnail entirely.
-FreeCAD should open such a file and simply build default view providers, same as it does for any
-object you create that hasn't been shown yet. This needs to be verified against a real FreeCAD
+doc) and a `GuiDocument.xml` with each object's `Visibility`; skip `StringHasher.Table.txt`, `*.Map.txt`, and the thumbnail entirely.
+FreeCAD should open such a file, with default view settings for everything but visibility. This needs to be verified against a real FreeCAD
 install before being trusted as a hard guarantee (not done in this research pass — see
 [`implementation-strategy.md`](./implementation-strategy.md) open risks).
 

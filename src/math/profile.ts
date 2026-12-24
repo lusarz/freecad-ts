@@ -1,4 +1,5 @@
 import {
+  arcPoint,
   pathSignedArea,
   pathsTouch,
   pointStrictlyInsidePath,
@@ -35,6 +36,27 @@ export function loopSegments(loop: ProfileLoop): readonly PathSegment[] {
     start,
     end: loop.points[(i + 1) % loop.points.length]!,
   }));
+}
+
+/** The loop's axis-aligned bounding box. */
+export function loopBounds(loop: ProfileLoop): { readonly min: Vector2; readonly max: Vector2 } {
+  const points = loopSegments(loop).flatMap((s) => {
+    const ends = [segmentStart(s), segmentEnd(s)];
+    if (s.kind === 'line') return ends;
+    // An arc can also reach furthest where it crosses an axis direction, every quarter turn
+    const quarter = Math.PI / 2;
+    const last = Math.max(s.from, s.to);
+    for (let k = Math.ceil(Math.min(s.from, s.to) / quarter); k * quarter <= last; k++) {
+      ends.push(arcPoint(s.center, s.radius, k * quarter));
+    }
+    return ends;
+  });
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return {
+    min: { x: Math.min(...xs), y: Math.min(...ys) },
+    max: { x: Math.max(...xs), y: Math.max(...ys) },
+  };
 }
 
 export function loopArea(loop: ProfileLoop): number {

@@ -1,8 +1,10 @@
 import { buildBoxBrep } from '../brep/box.js';
 import { buildFCStdArchive } from '../container/zip.js';
-import { IDENTITY_PLACEMENT, type Placement } from '../math/placement.js';
+import { boxCorners, IDENTITY_PLACEMENT, type Placement } from '../math/placement.js';
+import { ORIGIN } from '../math/vector3.js';
 import type { PropertyField } from '../xml/property.js';
 import { Body } from './body.js';
+import { renderGuiDocumentXml } from './gui-xml-writer.js';
 import { buildOriginObjects, type OriginNames } from './origin.js';
 import type { DocumentContext, ObjectBuilder } from './types.js';
 import { renderDocumentXml, type DocumentMetadata } from './xml-writer.js';
@@ -28,8 +30,8 @@ export interface AddBoxOptions {
  * An in-memory FreeCAD document being built up for export to a `.FCStd` file.
  *
  * Current scope (see docs/implementation-strategy.md, Phase 1): a single object type
- * (`Part::Box`), no `GuiDocument.xml` (FreeCAD builds default view providers for every object
- * when it's absent — see docs/fcstd-container-format.md), and no dependency graph beyond
+ * (`Part::Box`), a `GuiDocument.xml` with visibility and a starting camera (no colours — see
+ * `renderGuiDocumentXml`), and no dependency graph beyond
  * document order (fine as long as objects are added in a valid order, which is trivially true
  * while `Part::Box` is the only supported type, since it has no cross-object references).
  */
@@ -88,6 +90,7 @@ export class FreeCADDocument {
         name,
         properties,
         shapeFiles: [{ filename: shapeFilename, content: brep }],
+        extent: boxCorners(placement, ORIGIN, { x: options.length, y: options.width, z: options.height }),
       }),
     });
     return name;
@@ -117,7 +120,8 @@ export class FreeCADDocument {
     return new Body(this.context, name, originNames, options.label ?? name, options.placement);
   }
 
-  /** Renders every file this document needs: `Document.xml` plus one `.brp` per shape property. */
+  /** Renders every file this document needs: `Document.xml`, one `.brp` per shape property
+   * and `GuiDocument.xml`, in the order they must have in the archive. */
   toFiles(): Map<string, string> {
     const objects = this.objectBuilders.map((builder) => builder.render());
     const files = new Map<string, string>();
@@ -127,6 +131,9 @@ export class FreeCADDocument {
         files.set(shapeFile.filename, shapeFile.content);
       }
     }
+    // Must come after every .brp: FreeCAD reads zip entries in the order it registered them, and its
+    // GUI skips any shape file that comes after GuiDocument.xml (the part then opens empty).
+    files.set('GuiDocument.xml', renderGuiDocumentXml(objects));
     return files;
   }
 

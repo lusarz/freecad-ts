@@ -56,6 +56,13 @@ export function transformPoint(placement: Placement, point: Vector3): Vector3 {
   };
 }
 
+/** The 8 corners of the box between `min` and `max` in a placement's local frame, transformed. */
+export function boxCorners(placement: Placement, min: Vector3, max: Vector3): Vector3[] {
+  return [min.x, max.x].flatMap((x) =>
+    [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => transformPoint(placement, { x, y, z }))),
+  );
+}
+
 /** Rotates a direction vector by a placement's rotation only (no translation). */
 export function transformDirection(placement: Placement, direction: Vector3): Vector3 {
   const [x, y, z] = rotateVectorTuple(placement.rotation, [direction.x, direction.y, direction.z]);

@@ -33,7 +33,7 @@ replacing `DiffuseColor`/`ShapeColor` as of FreeCAD ~1.0).
 | [`document-xml-schema.md`](./document-xml-schema.md) | `Document.xml`: root element, document properties, object graph, object data, extensions |
 | [`property-serialization.md`](./property-serialization.md) | How every property type (`App::Property*`, `Part::Property*`) maps to XML, with real examples |
 | [`geometry-and-brep.md`](./geometry-and-brep.md) | How shape geometry (`.brp` files) works, the OCCT BRep ASCII format, and **why this is the hard part** |
-| [`gui-document-xml.md`](./gui-document-xml.md) | `GuiDocument.xml`: ViewProviders, camera, colors/materials, and why it's optional |
+| [`gui-document-xml.md`](./gui-document-xml.md) | `GuiDocument.xml`: ViewProviders, camera, colors/materials, and why visibility must be written |
 | [`implementation-strategy.md`](./implementation-strategy.md) | **Start here for the "so what do we build" answer** — recommended architecture, phasing, open risks |
 
 ## The single most important finding

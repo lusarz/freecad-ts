@@ -90,7 +90,8 @@ In a clone of this repo, `npm run examples` writes them all to `examples/output/
 
 Not yet: other object types (`Part::Cylinder`, fillets, chamfers, general booleans), Pad/Pocket
 `Reversed`/`Midplane`/`TwoLengths`, sketches on faces or custom datum planes, holes that meet a
-round wall at an angle, and colours or other view settings (`GuiDocument.xml`). See
+round wall at an angle, and colours or other view settings (files open with the whole part in view, in
+FreeCAD's default colours). See
 [`docs/implementation-strategy.md`](./docs/implementation-strategy.md) for the details.
 
 ## API tour

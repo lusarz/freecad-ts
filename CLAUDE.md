@@ -20,11 +20,12 @@ of it is tested, including geometry verified against real FreeCAD output where a
 to check against (`Part::Box` — byte-for-byte, `tests/brep/box.test.ts`) and numerically where it
 doesn't (the general prism/wire writers `Body`/`Sketch` use — `tests/brep/prism.test.ts`,
 `wire.test.ts`, `cut-prism.test.ts`, `feature-solid.test.ts`). **Still missing**: any other object
-type, `GuiDocument.xml`, intersections that are neither lines nor circles (a hole meeting a round
+type, view settings other than visibility and a starting camera, intersections that are neither lines nor circles (a hole meeting a round
 wall at an angle), or anything else a real boolean would be needed for. The FreeCAD open test forces a
 full rebuild and requires every object `Up-to-date` afterwards — a failed rebuild keeps the old
 shape, which once hid a real bug. Generated files **do** open in a real FreeCAD 1.1.4 headless
-(`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH; the FreeCAD GUI has only been
+(`tests/freecad-open.test.ts`, runs when `freecadcmd` is on PATH) and in its GUI
+(`tests/freecad-gui.test.ts`, visibility and camera only, runs when `freecad` and `sway` are; the GUI was also
 checked by hand, twice: the first found shapes loading `Touched` — see `ELEMENT_MAP_VERSION` in
 `src/xml/property.ts` — and the second, `examples/enclosure-lid.ts` on 2026-12-23, found nothing). The first headless open found three bugs no unit test caught, so run it after touching any
 writer. `tests/brep/topology.ts` checks BRep sub-shape references. Read `docs/README.md`
@@ -80,9 +81,12 @@ them separate:
    `docs/property-serialization.md` document the exact XML shape for every property type and
    object structure, sourced from reading FreeCAD's own C++ directly — treat them as close to
    ground truth, and extend `PropertyValue`/`renderProperty` by looking a new type up there (or in
-   a real sample file) rather than guessing its shape. `GuiDocument.xml` isn't implemented at all
-   yet (Phase 3 — see `docs/implementation-strategy.md`); FreeCAD builds default view providers
-   for every object when it's absent, so this isn't currently needed for a file to open.
+   a real sample file) rather than guessing its shape. `gui-xml-writer.ts`
+   renders `GuiDocument.xml` with each object's visibility and a camera framing the document (`camera.ts`, from each
+   object's `extent`): without that file the FreeCAD GUI
+   opens every object hidden, and it must stay after every `.brp` in the archive or the GUI loads
+   the shapes empty. Colours are still missing (Phase 3 — see
+   `docs/implementation-strategy.md`).
 2. **Geometry** (the `.brp` BRep file every shape-bearing object needs) — `src/brep/`: `box.ts`
    (a `Part::Box`'s BRep, filling in `box-template.ts`'s real-FreeCAD-file-derived template —
    read its doc comment and `docs/geometry-and-brep.md` before touching either), `solid.ts` (the

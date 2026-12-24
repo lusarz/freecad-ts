@@ -1,3 +1,4 @@
+import type { Vector3 } from '../math/vector3.js';
 import type { PropertyField } from '../xml/property.js';
 
 /** A single entry in the document's object graph, ready to be serialized. */
@@ -11,6 +12,9 @@ export interface FreeCADObject {
    * shape-bearing properties — see docs/fcstd-container-format.md. `filename` matches the `file`
    * attribute already baked into the corresponding `Part::PropertyPartShape` property value. */
   readonly shapeFiles: readonly { readonly filename: string; readonly content: string }[];
+  /** Points whose bounding box holds the object's shape, in document coordinates, for framing the
+   * starting view. Only on objects that show one in their own right (a Box or Body, not a Pad). */
+  readonly extent?: readonly Vector3[];
 }
 
 /**

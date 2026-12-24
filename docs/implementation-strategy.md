@@ -69,7 +69,7 @@ important finding" first if you haven't.
   circles — a hole meeting a round wall at an angle, a tangent contact in the middle of a face —
   features on a datum plane or face that isn't a standard plane, Pad/Pocket `Reversed`,
   `Midplane` or `TwoLengths`), no
-  `GuiDocument.xml`, no dependency graph
+  view settings beyond visibility and a starting camera (`GuiDocument.xml`), no dependency graph
   (`Dependencies="0"` always, relying on callers adding objects in a valid order — Body/Sketch/Pad
   maintain this themselves by construction).
 - **Verified in a real FreeCAD (2026-11-27, FreeCAD 1.1.4, headless `freecadcmd`)**: a box, a
@@ -80,14 +80,18 @@ important finding" first if you haven't.
   (`document-xml-schema.md`), the BRep sub-shape reference numbering in `prism.ts`/`wire.ts` and
   the `DistanceX`/`DistanceY` constraint codes (both in `geometry-and-brep.md`). Found by the
   `rc-car` sketch in `~/Arduino/projects/rc-car`, which uses this library for 3D-print parts.
-  The same project then opened a generated file in the FreeCAD 1.1.4 **GUI**: it loads (view
-  providers without `GuiDocument.xml` are fine), but asked "Some documents require recomputation
+  The same project then opened a generated file in the FreeCAD 1.1.4 **GUI**: it loads, but asked "Some documents require recomputation
   for migration purposes [...] Recompute now?" because every shape object loaded as `Touched`.
   Cause: the shapes' empty `ElementMap=""` version attribute; fixed by writing FreeCAD 1.1's
   version string (`ELEMENT_MAP_VERSION` in `src/xml/property.ts`, `geometry-and-brep.md`). The
   open test now asserts nothing loads `Touched`. A second GUI check (2026-12-23, FreeCAD 1.1.4)
   opened `examples/enclosure-lid.ts` — arcs, a ring-shaped boss, through and blind pockets: the
   model tree and the geometry are as expected, and no feature is marked as needing a recompute.
+- **Objects opened hidden in the GUI until 2026-12-24**: without a `GuiDocument.xml` FreeCAD hides
+  every object, so the 3D view was empty until the user turned visibility on. Neither manual GUI
+  check recorded it, and `freecadcmd` can't see it. Now `src/document/gui-xml-writer.ts` writes each
+  object's visibility, and `tests/freecad-gui.test.ts` opens files in the real GUI, in a headless
+  Sway session (skipped unless `freecad` and `sway` are installed).
 
 ## The shape of the problem
 
@@ -145,7 +149,7 @@ binding. Adding a new supported object type is "add a property schema + a builde
 **Phase 0 — prove the container format, by hand, for one object.** ✅ **Done headless
 (2026-11-27, FreeCAD 1.1.4)** — see "Verified in a real FreeCAD" above. Answers:
   - Does a file with only `Document.xml` (no `GuiDocument.xml`) open? Yes in `freecadcmd`;
-    the GUI opens it too (checked by hand twice: from `rc-car`, then `examples/enclosure-lid.ts`).
+    the GUI opens it too, but with every object hidden, so visibility is now written.
   - Empty `<ElementMap/>` and no `*.Map.txt`: tolerated. `ElementMap=""` loads but marks
     every shape object `Touched` (GUI recompute prompt) — now `15.70200.5`. Omitted
     `StringHasher2`: **not** tolerated (now written empty).
@@ -167,16 +171,15 @@ along the pad's axis are done without one (`cut-prism.ts`).
 STEP/IGES import — i.e. the actual value proposition of a CAD file format library, versus "I can
 write boxes."
 
-**Phase 3 — `GuiDocument.xml` support.** Colors, visibility, camera. Purely cosmetic/UX, correctly
-deferred to last — per `fcstd-container-format.md`, FreeCAD builds default view providers for any
-object when it's absent, so it's not needed for a file to open (that specific claim is itself one
-of the things Phase 0 has not yet confirmed — see above).
+**Phase 3 — `GuiDocument.xml` support.** Visibility and a starting camera are done (visibility turned out to be required: see
+"Objects opened hidden" above). Colors are cosmetic,
+and still deferred to last.
 
 ## Open risks / unresolved questions (flagged, not guessed around)
 
-- **Opening in the FreeCAD GUI** has only been checked by hand, twice (the first found the
-  `ElementMap` recompute prompt; the second, on `examples/enclosure-lid.ts`, found nothing). The headless check found three bugs that every unit test missed, so
-  run `tests/freecad-open.test.ts` (needs `freecadcmd` on PATH) after any change to the writers,
+- **Opening in the FreeCAD GUI** is tested only for visibility, the starting camera and `Touched` objects
+  (`tests/freecad-gui.test.ts`); how a part looks is still checked by hand. The headless check found three bugs that every unit test missed, so
+  run `tests/freecad-open.test.ts` (needs `freecadcmd` on PATH) and `tests/freecad-gui.test.ts` after any change to the writers,
   and extend it whenever a new object type is added.
 - **A failed rebuild keeps the old shape.** FreeCAD leaves the previous `Shape` on an object whose
   recompute fails (and its dependants stay `Touched`), so the probe also requires every object to

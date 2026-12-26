@@ -151,9 +151,21 @@ restores referenced objects before the objects that link to them.
   <ExpressionEngine count="0"></ExpressionEngine>
 </Property>
 ```
-Every attachable/expression-capable object carries this even when unused (`count="0"`). Populated
-form (bound expressions per-property) wasn't present in any sampled object — not reverse-engineered
-here; low priority unless the library needs to author live FreeCAD expressions.
+Every attachable/expression-capable object carries this even when unused (`count="0"`); omitting
+it then is fine. Populated form, as FreeCAD 1.1.4 saved it after
+`sketch.setExpression("AttachmentOffset.Base.z", ...)`:
+
+```xml
+<ExpressionEngine count="1">
+  <Expression path=".AttachmentOffset.Base.z" expression="Sketch.AttachmentOffset.Base.z + Pad.Length"/>
+</ExpressionEngine>
+```
+
+Note the leading `.` in `path`. An object whose name is also a unit or constant (`mm`, `pi`)
+can't be referred to: FreeCAD silently drops the expression on load
+(`src/document/expression-names.ts` lists them). Expressions are evaluated on recompute, not on load, so the bound
+property must be stored with its current value too. `newSketch(plane, { onTopOf })` writes this;
+`tests/freecad-open.test.ts` edits a Pad's length in FreeCAD and checks the sketches follow.
 
 ## Shapes: `Part::PropertyPartShape`
 

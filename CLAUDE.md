@@ -11,7 +11,7 @@ sketch-then-pad workflow — `addBody({ placement? })` → `body.newSketch(plane
 → `body.pad(sketch, { length })` → `body.pocket(sketch2, { length } | { throughAll })` —
 sketch loops are polygons, full circles (`addCircle`) or paths of lines and arcs (`addArc`,
 `addSlot`, `addRoundedRectangle`), several per sketch,
-with an optional `offset`; a first Pad per Body
+with an optional `offset` or `onTopOf` a pad (an expression, so the sketch follows the pad's length when edited in FreeCAD); a first Pad per Body
 followed by any number of Pockets and further Pads (bosses) in any order, on any standard plane,
 crossing the outline or each other. Two geometry paths: `src/brep/cut-prism.ts` (same plane, loops
 nested or apart — used whenever it applies) and `src/brep/feature-solid.ts` (everything else, as

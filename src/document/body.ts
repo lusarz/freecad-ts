@@ -16,6 +16,7 @@ import {
   type SketchGeometry,
 } from '../sketch/types.js';
 import type { PropertyField } from '../xml/property.js';
+import { isExpressionName } from './expression-names.js';
 import { STANDARD_PLANE_PLACEMENTS, type OriginNames, type StandardPlaneName } from './origin.js';
 import type { DocumentContext, FreeCADObject, ObjectBuilder } from './types.js';
 
@@ -25,6 +26,10 @@ export interface NewSketchOptions {
   /** Distance to shift the sketch along its plane's normal (FreeCAD's attachment offset, Z). E.g.
    * a sketch on `XY_Plane` with `offset: 5` lies at z = 5, on top of a 5 mm pad. Default 0. */
   readonly offset?: number;
+  /** Put the sketch on the top face of this pad (the name `pad()` returned), instead of giving an
+   * `offset`. The offset is written as a FreeCAD expression, so when the pad's length is edited in
+   * FreeCAD, the sketch moves with it. The pad must be sketched on the same plane. */
+  readonly onTopOf?: string;
 }
 
 export interface PadOptions {
@@ -73,6 +78,8 @@ export class Sketch implements ObjectBuilder {
     private readonly supportPlane: string,
     /** Distance from the plane along its normal (the attachment offset's Z). */
     readonly offset: number = 0,
+    /** FreeCAD expression that recomputes `offset` when the model is edited, if it has one. */
+    private readonly offsetExpression?: string,
   ) {
     const planePlacement = STANDARD_PLANE_PLACEMENTS[plane];
     this.placement = {
@@ -336,6 +343,15 @@ export class Sketch implements ObjectBuilder {
       { name: 'Shape', value: { kind: 'Part::PropertyPartShape', file: shapeFilename } },
       { name: 'Visibility', value: { kind: 'App::PropertyBool', value: false } },
     ];
+    if (this.offsetExpression !== undefined) {
+      properties.push({
+        name: 'ExpressionEngine',
+        value: {
+          kind: 'App::PropertyExpressionEngine',
+          value: new Map([['.AttachmentOffset.Base.z', this.offsetExpression]]),
+        },
+      });
+    }
 
     return {
       type: 'Sketcher::SketchObject',
@@ -381,6 +397,8 @@ export class Body implements ObjectBuilder {
   private features: readonly SolidFeature[] = [];
   /** The same solid as a `CutPrism` in the base sketch plane's frame, while it still is one. */
   private prism: (CutPrism & { readonly plane: StandardPlaneName }) | undefined;
+  /** Each pad's sketch and length, by the pad's name (what `onTopOf` refers to). */
+  private readonly pads = new Map<string, { readonly sketch: Sketch; readonly length: number }>();
   /** The current solid's volume (every feature must change it). */
   private volume = 0;
 
@@ -408,19 +426,47 @@ export class Body implements ObjectBuilder {
   }
 
   /** Starts a new sketch attached to one of this Body's standard planes (`'XY_Plane'`,
-   * `'XZ_Plane'`, or `'YZ_Plane'`), optionally shifted along the plane's normal (`offset`). Add
-   * geometry to the returned `Sketch` (e.g. `addRectangle`) before passing it to `pad()` or
-   * `pocket()`. */
+   * `'XZ_Plane'`, or `'YZ_Plane'`), optionally shifted along the plane's normal (`offset`) or
+   * placed on a pad's top face, following it when the pad is edited (`onTopOf`). Add geometry to
+   * the returned `Sketch` (e.g. `addRectangle`) before passing it to `pad()` or `pocket()`. */
   newSketch(plane: StandardPlaneName, options: NewSketchOptions = {}): Sketch {
-    const offset = options.offset ?? 0;
+    const { offset, expression } = this.sketchOffset(plane, options);
     if (!Number.isFinite(offset)) {
       throw new RangeError(`Sketch offset must be a finite number (got ${offset})`);
     }
     const name = this.context.allocateName(options.name, 'Sketch');
-    const sketch = new Sketch(name, options.label ?? name, plane, this.originNames[plane], offset);
+    const sketch = new Sketch(name, options.label ?? name, plane, this.originNames[plane], offset, expression);
     this.context.registerObject(sketch);
     this.groupMembers.push(name);
     return sketch;
+  }
+
+  /** A new sketch's offset; for `onTopOf`, also the expression FreeCAD recomputes it with. */
+  private sketchOffset(
+    plane: StandardPlaneName,
+    { offset, onTopOf }: NewSketchOptions,
+  ): { readonly offset: number; readonly expression?: string } {
+    if (onTopOf === undefined) return { offset: offset ?? 0 };
+    if (offset !== undefined) throw new Error('Pass at most one of sketch offset and onTopOf');
+    const pad = this.pads.get(onTopOf);
+    if (!pad) throw new Error(`Body "${this.name}" has no pad "${onTopOf}" to put a sketch on`);
+    const { sketch, length } = pad;
+    if (sketch.plane !== plane) {
+      throw new Error(`Can't put a sketch on ${plane} on top of "${onTopOf}": that pad is on ${sketch.plane}`);
+    }
+    for (const name of [sketch.name, onTopOf]) {
+      if (!isExpressionName(name)) {
+        throw new Error(
+          `onTopOf can't refer to "${name}" in a FreeCAD expression: use only letters, digits and _ in ` +
+            'its name, and not a unit or constant such as mm or pi',
+        );
+      }
+    }
+    // The pad starts at its own sketch, which may itself be offset (or on top of another pad).
+    return {
+      offset: sketch.offset + length,
+      expression: `${sketch.name}.AttachmentOffset.Base.z + ${onTopOf}.Length`,
+    };
   }
 
   /** Extrudes `sketch`'s profile by `options.length` along the sketch plane's normal, adding a
@@ -429,7 +475,7 @@ export class Body implements ObjectBuilder {
    * The first pad is the base: the sketch's largest loop is the outline; any other loops must lie
    * strictly inside it, not touching each other, and become through-holes. A later pad adds
    * material (a boss): each loop is extruded from the sketch's offset and fused on — sketch it on
-   * the solid's surface (e.g. `offset` = the base pad's length) or inside it; see the class doc
+   * the solid's surface (e.g. `onTopOf` the base pad) or inside it; see the class doc
    * comment for the rules. */
   pad(sketch: Sketch, options: PadOptions): string {
     this.checkOwnSketch(sketch);
@@ -460,6 +506,7 @@ export class Body implements ObjectBuilder {
     }
     const built = this.buildSolid(feature, prism, `Can't pad sketch "${sketch.name}"`);
     const name = this.addPadFeature(sketch, options, built.brep, this.tipName ?? '');
+    this.pads.set(name, { sketch, length: options.length });
     this.commit(feature, built);
     return name;
   }

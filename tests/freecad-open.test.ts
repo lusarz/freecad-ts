@@ -62,6 +62,28 @@ for o in doc.Objects:
 print("RESULT " + json.dumps({"count": len(doc.Objects), "touched": touched, "rebuilt": rebuilt, "failed": failed, "objects": loaded}), flush=True)
 `;
 
+// Sets the first Pad's length to 5, recomputes, and prints each object's state, volume and offset.
+const EDIT_PROBE = `
+import FreeCAD, json, sys
+doc = FreeCAD.openDocument(sys.argv[-1])
+touched = [o.Name for o in doc.Objects if "Touched" in o.State]
+doc.getObject("Pad").Length = 5
+doc.recompute()
+print("RESULT " + json.dumps({
+    "touched": touched,
+    "failed": {o.Name: o.State for o in doc.Objects if o.State != ["Up-to-date"]},
+    "volumes": {o.Name: o.Shape.Volume for o in doc.Objects if o.TypeId.startswith("PartDesign::")},
+    "offsets": {o.Name: o.AttachmentOffset.Base.z for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"},
+}), flush=True)
+`;
+
+interface EditProbe {
+  touched: string[];
+  failed: Record<string, string[]>;
+  volumes: Record<string, number>;
+  offsets: Record<string, number>;
+}
+
 interface ShapeInfo {
   difference?: number;
   null: boolean;
@@ -88,17 +110,19 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
     if (dir) await rm(dir, { recursive: true });
   });
 
-  async function openInFreecad(doc: FreeCADDocument): Promise<Probe> {
+  async function runInFreecad(doc: FreeCADDocument, probe: string): Promise<unknown> {
     dir ??= await mkdtemp(join(tmpdir(), 'freecad-ts-open-'));
     const file = join(dir, `doc-${Math.random().toString(36).slice(2)}.FCStd`);
     const script = join(dir, 'probe.py');
     await saveFCStd(doc, file);
-    await writeFile(script, PROBE);
+    await writeFile(script, probe);
     const out = execFileSync(FREECADCMD, [script, file], { encoding: 'utf8', timeout: 120_000 });
     const line = out.split('\n').find((l) => l.startsWith('RESULT '));
     if (!line) throw new Error(`No RESULT from FreeCAD:\n${out}`);
-    return JSON.parse(line.slice('RESULT '.length)) as Probe;
+    return JSON.parse(line.slice('RESULT '.length));
   }
+
+  const openInFreecad = async (doc: FreeCADDocument): Promise<Probe> => (await runInFreecad(doc, PROBE)) as Probe;
 
   it('loads a box, a concave pad on XY and a pad on XZ with valid stored shapes', async () => {
     const doc = new FreeCADDocument({ label: 'Open test' });
@@ -822,6 +846,30 @@ describe.skipIf(!hasFreecad)('real FreeCAD opens library-written files', () => {
       expect(shape.recomputed.difference, `${name} stored vs rebuilt`).toBeLessThan(1e-6);
     }
   }, 180_000);
+
+  it.each(['XY_Plane', 'XZ_Plane', 'YZ_Plane'] as const)(
+    'moves sketches put onTopOf a pad on %s when its length is edited',
+    async (plane) => {
+      const doc = new FreeCADDocument({ label: 'Edit test' });
+      const body = doc.addBody();
+      const pad = body.pad(body.newSketch(plane).addRectangle(0, 0, 60, 40), { length: 3 });
+      const holes = body.newSketch(plane, { onTopOf: pad }).addCircle({ x: 6, y: 6 }, 2);
+      body.pocket(holes, { throughAll: true });
+      const boss = body.newSketch(plane, { onTopOf: pad }).addCircle({ x: 30, y: 20 }, 5);
+      const bossPad = body.pad(boss, { length: 6 });
+      const bore = body.newSketch(plane, { onTopOf: bossPad }).addCircle({ x: 30, y: 20 }, 2);
+      const last = body.pocket(bore, { throughAll: true });
+
+      const result = (await runInFreecad(doc, EDIT_PROBE)) as EditProbe;
+      expect(result.touched).toEqual([]);
+      expect(result.failed).toEqual({});
+      expect(result.offsets).toEqual({ Sketch: 0, [holes.name]: 5, [boss.name]: 5, [bore.name]: 11 });
+      // 5 mm plate, a hole all the way through it, a 6 mm boss on top, a bore through both.
+      const volume = 60 * 40 * 5 - Math.PI * 4 * 5 + Math.PI * 25 * 6 - Math.PI * 4 * 11;
+      expect(result.volumes[last]).toBeCloseTo(volume, 5);
+    },
+    180_000,
+  );
 
   it.each([...EXAMPLES, ['../playground/src/part.ts', playgroundPart] as const])(
     'opens examples/%s with every stored solid matching its rebuild',

@@ -10,7 +10,7 @@ export function build(): FreeCADDocument {
 
   const plate = body.newSketch('XY_Plane');
   plate.addRoundedRectangle(0, 0, 100, 70, 5);
-  body.pad(plate, { length: 3 });
+  const platePad = body.pad(plate, { length: 3 });
 
   // The board's mounting holes are 58 x 49 mm apart.
   const holes = [
@@ -20,18 +20,18 @@ export function build(): FreeCADDocument {
     { x: 70, y: 59.5 },
   ];
 
-  // Standoffs: 7 mm wide and 6 mm tall, on the plate's top face (z = 3).
-  const standoffs = body.newSketch('XY_Plane', { offset: 3 });
+  // Standoffs: 7 mm wide and 6 mm tall, on the plate's top face.
+  const standoffs = body.newSketch('XY_Plane', { onTopOf: platePad });
   for (const center of holes) standoffs.addCircle(center, 3.5);
-  body.pad(standoffs, { length: 6 });
+  const standoffPad = body.pad(standoffs, { length: 6 });
 
-  // Screw holes from the top of the standoffs (z = 9) through the plate.
-  const screwHoles = body.newSketch('XY_Plane', { offset: 9 });
+  // Screw holes from the top of the standoffs through the plate.
+  const screwHoles = body.newSketch('XY_Plane', { onTopOf: standoffPad });
   for (const center of holes) screwHoles.addCircle(center, 1.25);
   body.pocket(screwHoles, { throughAll: true });
 
   // Ventilation slots beside the board.
-  const vents = body.newSketch('XY_Plane', { offset: 3 });
+  const vents = body.newSketch('XY_Plane', { onTopOf: platePad });
   for (const x of [82, 88, 94]) vents.addSlot({ x, y: 15 }, { x, y: 55 }, 1.5);
   body.pocket(vents, { throughAll: true });
 

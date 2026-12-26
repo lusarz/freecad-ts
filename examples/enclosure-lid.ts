@@ -11,10 +11,10 @@ export function build(): FreeCADDocument {
 
   const plate = body.newSketch('XY_Plane');
   plate.addRoundedRectangle(0, 0, 80, 50, 4);
-  body.pad(plate, { length: 3 });
+  const platePad = body.pad(plate, { length: 3 });
 
-  // Through the plate, sketched on its top face (z = 3): M3 screw holes, display window, button.
-  const cutouts = body.newSketch('XY_Plane', { offset: 3 });
+  // Through the plate, sketched on its top face: M3 screw holes, display window, button.
+  const cutouts = body.newSketch('XY_Plane', { onTopOf: platePad });
   for (const [x, y] of [
     [5, 5],
     [75, 5],
@@ -28,13 +28,13 @@ export function build(): FreeCADDocument {
   body.pocket(cutouts, { throughAll: true });
 
   // A 0.6 mm deep recess for a label, below the display window.
-  const label = body.newSketch('XY_Plane', { offset: 3 });
+  const label = body.newSketch('XY_Plane', { onTopOf: platePad });
   label.addRoundedRectangle(16, 11, 36, 5, 1);
   body.pocket(label, { length: 0.6 });
 
   // The locating lip: a 1.6 mm wall, 3 mm tall, inset 8 mm from the edge. Two nested loops
   // make a ring.
-  const lip = body.newSketch('XY_Plane', { offset: 3 });
+  const lip = body.newSketch('XY_Plane', { onTopOf: platePad });
   lip.addRoundedRectangle(8, 8, 64, 34, 3).addRoundedRectangle(9.6, 9.6, 60.8, 30.8, 1.4);
   body.pad(lip, { length: 3 });
 

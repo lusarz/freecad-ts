@@ -50,10 +50,11 @@ const body = doc.addBody();
 // Sketch a rounded rectangle on the XY plane and pad it 3 mm up.
 const outline = body.newSketch('XY_Plane');
 outline.addRoundedRectangle(0, 0, 60, 40, 4);
-body.pad(outline, { length: 3 });
+const plate = body.pad(outline, { length: 3 });
 
-// Sketch four circles on the top face and cut them through the plate.
-const holes = body.newSketch('XY_Plane', { offset: 3 });
+// Sketch four circles on the plate's top face and cut them through it. The sketch follows the
+// Pad: change the Pad's length in FreeCAD and the holes still go all the way through.
+const holes = body.newSketch('XY_Plane', { onTopOf: plate });
 holes
   .addCircle({ x: 6, y: 6 }, 1.6)
   .addCircle({ x: 54, y: 6 }, 1.6)
@@ -82,7 +83,8 @@ In a clone of this repo, `npm run examples` writes them all to `examples/output/
 ## What's supported
 
 - **Bodies** (`PartDesign::Body`), optionally placed anywhere in the document, and `Part::Box`.
-- **Sketches** on `XY_Plane`, `XZ_Plane` or `YZ_Plane`, with an offset along the plane's normal:
+- **Sketches** on `XY_Plane`, `XZ_Plane` or `YZ_Plane`, with an offset along the plane's normal
+  or on top of a Pad (`onTopOf`, an expression that follows the Pad's length when you edit it):
   lines, polygons, circles, arcs, slots and rounded rectangles, several loops per sketch.
 - **Pad** and **Pocket** (by length or through all), in any order: a first Pad, then any number
   of Pockets and further Pads (bosses), on any of the three planes. Loops may be nested, overlap
@@ -116,33 +118,34 @@ const body = doc.addBody({
 });
 const sketch = body.newSketch('XY_Plane');
 sketch.addRectangle(0, 0, 40, 20);
-body.pad(sketch, { length: 10 });
+const block = body.pad(sketch, { length: 10 });
 
-// Pockets: sketch on the same plane (here on top of the pad), then cut.
-const top = body.newSketch('XY_Plane', { offset: 10 });
+// Pockets: sketch on top of the pad, then cut. With onTopOf the sketch follows the pad's length when
+// you edit it in FreeCAD; { offset: 10 } would put it at a fixed height instead.
+const top = body.newSketch('XY_Plane', { onTopOf: block });
 top.addRectangle(5, 5, 10, 10).addRectangle(25, 5, 10, 10); // two loops, two cuts
 body.pocket(top, { length: 4 }); // or { throughAll: true }
 
 // Circles: round holes, round pockets, round pads.
-const holes = body.newSketch('XY_Plane', { offset: 10 });
+const holes = body.newSketch('XY_Plane', { onTopOf: block });
 holes.addCircle({ x: 3, y: 3 }, 1.6).addCircle({ x: 37, y: 3 }, 1.6);
 body.pocket(holes, { throughAll: true });
 
 // More pads add bosses (here a standoff on top of the 10 mm pad); pocket a hole through it after.
-const standoff = body.newSketch('XY_Plane', { offset: 10 });
+const standoff = body.newSketch('XY_Plane', { onTopOf: block });
 standoff.addCircle({ x: 35, y: 15 }, 3.5);
 body.pad(standoff, { length: 6 });
 
 // Arcs: slots, rounded rectangles, or addArc() inside a loop of lines.
-const slots = body.newSketch('XY_Plane', { offset: 10 });
+const slots = body.newSketch('XY_Plane', { onTopOf: block });
 slots.addSlot({ x: 5, y: 15 }, { x: 12, y: 15 }, 1.6);
 body.pocket(slots, { throughAll: true });
 
 // Nested cuts: a bearing seat with an axle hole through its floor.
-const seat = body.newSketch('XY_Plane', { offset: 10 });
+const seat = body.newSketch('XY_Plane', { onTopOf: block });
 seat.addCircle({ x: 20, y: 10 }, 4);
 body.pocket(seat, { length: 4 });
-const axle = body.newSketch('XY_Plane', { offset: 10 });
+const axle = body.newSketch('XY_Plane', { onTopOf: block });
 axle.addCircle({ x: 20, y: 10 }, 1.5);
 body.pocket(axle, { throughAll: true });
 
@@ -152,7 +155,7 @@ bore.addCircle({ x: 10, y: 3 }, 1.5);
 body.pocket(bore, { length: 12 });
 
 // Loops may cross the outline: an open notch in the edge.
-const notch = body.newSketch('XY_Plane', { offset: 10 });
+const notch = body.newSketch('XY_Plane', { onTopOf: block });
 notch.addRectangle(18, -1, 4, 4);
 body.pocket(notch, { length: 3 });
 

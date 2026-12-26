@@ -32,6 +32,11 @@ important finding" first if you haven't.
   inside the outline and apart from each other, reaching the top or bottom face) — see
   `geometry-and-brep.md`, "Pad + Pocket without a boolean kernel". Verified in `freecadcmd`
   against FreeCAD's own rebuild of each feature.
+- **Done (2026-12-26)**: **sketches that follow a Pad** — `newSketch(plane, { onTopOf: pad })`
+  binds the sketch's `AttachmentOffset.Base.z` to the pad's sketch offset plus its `Length` with a
+  FreeCAD expression, so editing the Pad in FreeCAD moves the sketch (a fixed `offset` stayed put,
+  and a through-all pocket then no longer cut through). See `property-serialization.md`,
+  "Expressions".
 - **Done (2026-11-27)**: **full circles** in sketches (`Sketch.addCircle`): round through-holes
   (a pad's inner circles), round blind pockets and recesses, round pads (cylinders, tubes), mixed
   with polygon loops, under the same Pad/Pocket rules. Written by `src/brep/solid.ts` (planes +

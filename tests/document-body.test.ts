@@ -186,6 +186,37 @@ describe('Body.pocket (pad, then pockets on the same Body)', () => {
     expect(propertyXml(sketchXml, 'AttachmentOffset')).toContain('Pz="3.');
   });
 
+  it('puts a sketch on top of a pad with an expression that follows the pad', () => {
+    const { doc, body, pad } = plate();
+    const boss = body.newSketch('XY_Plane', { onTopOf: pad }).addRectangle(2, 2, 4, 4);
+    const bossPad = body.pad(boss, { length: 3 });
+    const top = body.newSketch('XY_Plane', { onTopOf: bossPad }).addCircle({ x: 4, y: 4 }, 1);
+    expect([boss.offset, top.offset]).toEqual([5, 8]);
+    const xml = doc.toFiles().get('Document.xml')!;
+    expect(propertyXml(objectXml(xml, top.name), 'AttachmentOffset')).toContain('Pz="8.');
+    expect(propertyXml(objectXml(xml, top.name), 'ExpressionEngine')).toContain(
+      `<Expression path=".AttachmentOffset.Base.z" expression="${boss.name}.AttachmentOffset.Base.z + ${bossPad}.Length"/>`,
+    );
+    expect(propertyXml(objectXml(xml, 'Sketch'), 'ExpressionEngine')).toBe('');
+  });
+
+  it('rejects onTopOf it cannot express', () => {
+    const { doc, body, pad } = plate();
+    expect(() => body.newSketch('XY_Plane', { onTopOf: pad, offset: 5 })).toThrow(/at most one of/);
+    expect(() => body.newSketch('XZ_Plane', { onTopOf: pad })).toThrow(/that pad is on XY_Plane/);
+    expect(() => body.newSketch('XY_Plane', { onTopOf: 'Sketch' })).toThrow(/has no pad "Sketch"/);
+    expect(() => doc.addBody().newSketch('XY_Plane', { onTopOf: pad })).toThrow(/has no pad/);
+    const boss = body.newSketch('XY_Plane', { offset: 5 }).addRectangle(2, 2, 4, 4);
+    const odd = body.pad(boss, { length: 1, name: 'My pad' });
+    expect(() => body.newSketch('XY_Plane', { onTopOf: odd })).toThrow(/only letters, digits and _/);
+    // FreeCAD reads these as a unit and a constant, and would silently drop the expression.
+    for (const name of ['mm', 'pi']) {
+      const other = doc.addBody();
+      const reserved = other.pad(other.newSketch('XY_Plane').addRectangle(0, 0, 4, 4), { length: 1, name });
+      expect(() => other.newSketch('XY_Plane', { onTopOf: reserved })).toThrow(/not a unit or constant/);
+    }
+  });
+
   it("stores the Body's shape as the Tip's (the pocketed solid)", () => {
     const { doc, body } = plate();
     const top = body.newSketch('XY_Plane', { offset: 5 });

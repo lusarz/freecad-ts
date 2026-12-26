@@ -61,6 +61,10 @@ export type PropertyValue =
       readonly object: string;
       readonly subElements?: readonly string[];
     }
+  /** Expressions keeping parts of the object's properties computed from others: property path
+   * (e.g. `.AttachmentOffset.Base.z`) to FreeCAD expression (e.g. `Pad.Length`). FreeCAD only
+   * evaluates them on recompute, so the properties must already hold the resulting values. */
+  | { readonly kind: 'App::PropertyExpressionEngine'; readonly value: ReadonlyMap<string, string> }
   | { readonly kind: 'Part::PropertyGeometryList'; readonly value: readonly SketchGeometry[] }
   | {
       readonly kind: 'Sketcher::PropertyConstraintList';
@@ -115,6 +119,8 @@ export function renderProperty(field: PropertyField, indent: string): string {
       return `${open}\n${renderLinkList(value.value, `${indent}  `)}\n${close}`;
     case 'App::PropertyLinkSub':
       return `${open}\n${renderLinkSub(value.object, value.subElements ?? [], `${indent}  `)}\n${close}`;
+    case 'App::PropertyExpressionEngine':
+      return `${open}\n${renderExpressions(value.value, `${indent}  `)}\n${close}`;
     case 'Part::PropertyGeometryList':
       return `${open}\n${renderGeometryList(value.value, `${indent}  `)}\n${close}`;
     case 'Sketcher::PropertyConstraintList':
@@ -130,6 +136,14 @@ function renderMap(map: ReadonlyMap<string, string>, indent: string): string {
     .map(([key, val]) => `${indent}  <Item key="${escapeXmlAttribute(key)}" value="${escapeXmlAttribute(val)}"/>`)
     .join('\n');
   return `${indent}<Map count="${map.size}">\n${items}\n${indent}</Map>`;
+}
+
+function renderExpressions(expressions: ReadonlyMap<string, string>, indent: string): string {
+  const items = [...expressions].map(
+    ([path, expression]) =>
+      `${indent}  <Expression path="${escapeXmlAttribute(path)}" expression="${escapeXmlAttribute(expression)}"/>\n`,
+  );
+  return `${indent}<ExpressionEngine count="${expressions.size}">\n${items.join('')}${indent}</ExpressionEngine>`;
 }
 
 function renderPlacement(placement: Placement, indent: string): string {

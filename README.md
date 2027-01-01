@@ -8,6 +8,9 @@ Generate [FreeCAD](https://www.freecad.org/) parts from TypeScript, as native `.
 real feature tree. Open the file and you get a Body with its sketches, Pads and Pockets, ready to
 keep editing in FreeCAD, not a mesh or a STEP export.
 
+**Website:** [freecad-ts.dev](https://freecad-ts.dev), with the
+[docs](https://freecad-ts.dev/docs/) and [examples](https://freecad-ts.dev/examples/) to download.
+
 **Try it in your browser:**
 [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/lusarz/freecad-ts/tree/main/playground?file=src/part.ts)
 Edit the part's code and download the `.FCStd` file, no install needed.
